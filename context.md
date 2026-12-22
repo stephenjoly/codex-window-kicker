@@ -12,12 +12,20 @@ scheduler per subscription.
   The native menu and demo share the same SwiftUI views. Subscriptions,
   Kickoff Preview, Activity and Settings stay inside the popover.
 - ChatGPT (Codex), Antigravity and Claude each have one switch. Off stops
-  checks and kickoffs. The live app starts with all three off. The HTML
+  checks and kickoffs. The regular app starts with all three off. The HTML
   preview and native demo start with three sample subscriptions on.
 - Each live sending subscription binds to a verified account fingerprint.
   Switching accounts requires an explicit off and on. Weekly-only Codex
   never qualifies. Antigravity uses Gemini. Its separate Claude/GPT quota
-  appears under the Gemini percentage, independent of direct Claude.
+  appears under Antigravity → Claude & GPT in the native menu. The
+  browser mockup keeps this under the Gemini percentage.
+- View Live Usage and `--usage-only` use an in-memory, read-only viewer.
+  All three usage sources start on in that session. `--show-window`
+  opens a review window in this mode. Neither the viewer nor the demo
+  can send real prompts. Never put account readings in demo screenshots.
+- Show both session and weekly allowances when available. The line on
+  each meter represents remaining time at even usage. A missing reset
+  alone does not establish that a window is unused.
 - Live Claude is optional CodexBar web usage only. Only the isolated
   demo simulates Claude kickoffs. Never invoke a Claude CLI.
 - Refresh and dry checks never send prompts. Kickoff Preview reads the

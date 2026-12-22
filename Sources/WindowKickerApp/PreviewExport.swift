@@ -8,6 +8,18 @@ import WindowKickerCore
 enum PreviewExport {
     enum ExportError: Error { case noDemo, noImage, invalidState }
 
+    /// Simulate weekly-only, dual-quota and disconnected sources without
+    /// passing a provider transport to the screenshot exporter.
+    private struct SampleReader: QuotaReader {
+        func read(_ source: ProviderSource) async -> [ProviderReading] {
+            switch source {
+            case .codex: await DemoGateway(.limits).read(.codex)
+            case .antigravity: await DemoGateway(.fresh).read(.antigravity)
+            case .claude: [ProviderReading(provider: .claude, observedAt: .now, issue: .signIn)]
+            }
+        }
+    }
+
     static func run(model: AppModel, directory: URL) async throws {
         guard model.demo else { throw ExportError.noDemo }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -20,8 +32,10 @@ enum PreviewExport {
                     throw ExportError.noDemo
                 }
                 await engine.check(.scheduled)
-                func show(_ file: String, _ page: KickerPage = .home, expanded: Bool = false) async throws {
-                    let menu = KickerPopover(engine: engine, model: model, page: page, expanded: expanded)
+                func show(_ file: String, _ page: KickerPage = .home,
+                          detail: ProviderSource? = nil, expanded: Bool = false) async throws {
+                    let menu = KickerPopover(engine: engine, model: model, page: page,
+                                             detailSource: detail, expanded: expanded)
                     try await capture(menu, scheme, base.appending(path: file + ".png"))
                 }
                 try await show("popover-\(scenario)")
@@ -29,7 +43,20 @@ enum PreviewExport {
                 switch scenario {
                 case .normal:
                     guard engine.canKickNow(.gemini), engine.subscriptions.count == 3 else { throw ExportError.invalidState }
+                    try await show("codex-detail", detail: .codex)
+                    try await show("antigravity-detail", detail: .antigravity)
                     try await show("antigravity-limits", expanded: true)
+                    try await show("claude-detail", detail: .claude)
+                    let viewer = try WindowEngine(usageOnly: SampleReader(), automatic: false)
+                    viewer.start()
+                    await viewer.check(.scheduled)
+                    guard viewer.isUsageOnly, !viewer.canKickNow(.gemini),
+                          viewer.rows[.codex]?.reading?.session == nil,
+                          viewer.rows[.gemini]?.reading?.weekly != nil,
+                          viewer.rows[.claude]?.issue == .signIn else { throw ExportError.invalidState }
+                    try await capture(KickerPopover(engine: viewer, model: model, detailSource: .antigravity),
+                                      scheme, base.appending(path: "usage-only.png"))
+                    viewer.stop()
                     try await show("activity", .activity)
                     try await show("settings", .settings)
                     model.setPower(.awake)

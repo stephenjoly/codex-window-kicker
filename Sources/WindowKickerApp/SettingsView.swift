@@ -13,34 +13,38 @@ struct SettingsView: View {
     private var minutes: Int { pendingMinutes ?? engine.state.graceMinutes }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 17) {
-            section("General", note: graceExplanation) {
-                setting("Open at Login", isOn: Binding(
-                    get: { model.demo ? model.demoLogin : model.login.requested },
-                    set: { enabled in
-                        if model.demo { model.demoLogin = enabled }
-                        else { model.login.setEnabled(enabled) }
-                    }))
-                if model.login.status == .requiresApproval || model.login.error != nil {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(model.login.error ?? "Approve Window Kicker in System Settings to open it at login.")
-                        Button("Open Login Items") { SMAppService.openSystemSettingsLoginItems() }
+        VStack(alignment: .leading, spacing: 16) {
+            if !engine.isUsageOnly {
+                section("General", note: graceExplanation) {
+                    setting("Open at Login", icon: "power", isOn: Binding(
+                        get: { model.demo ? model.demoLogin : model.login.requested },
+                        set: { enabled in
+                            if model.demo { model.demoLogin = enabled }
+                            else { model.login.setEnabled(enabled) }
+                        }))
+                    if model.login.status == .requiresApproval || model.login.error != nil {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(model.login.error ?? "Approve Window Kicker in System Settings to open it at login.")
+                            Button("Open Login Items") { SMAppService.openSystemSettingsLoginItems() }
+                        }
+                        .padding(10)
                     }
-                    .padding(10)
+                    Divider().padding(.leading, 36)
+                    grace
                 }
-                Divider()
-                grace
             }
             section("Power", status: powerStatus, note: powerNote) {
-                setting("Keep Mac Awake", info: model.power.mode == .display ? "Agents and window checks keep running until you quit." : "The screen can sleep while agents and window checks keep running.",
+                setting("Keep Mac Awake", icon: "laptopcomputer",
                         isOn: Binding(get: { model.power.mode != .normal },
                                       set: { model.setPower($0 ? .awake : .normal) }))
-                Divider()
+                    .help("Keep running while idle, even if the display sleeps.")
+                Divider().padding(.leading, 36)
                 setting(model.demo ? "Keep Awake with Lid Closed" : "Keep Display Awake",
-                        info: model.demo ? "Keep the Mac and its built-in screen on without an external monitor."
-                                         : "Keep the screen on while the Mac is idle with the lid open.",
+                        icon: "display",
                         isOn: Binding(get: { model.power.mode == .display },
                                       set: { model.setPower($0 ? .display : .awake) }))
+                    .help(model.demo ? "Simulate a closed lid without an external display."
+                                     : "Keep the display and Mac awake while idle with the lid open.")
                 if let error = model.power.errorMessage {
                     Divider()
                     HStack {
@@ -49,11 +53,9 @@ struct SettingsView: View {
                     }.padding(10)
                 }
             }
-            section("Connections", note: model.demo
-                    ? "Sample accounts only. Your Mac’s settings won’t change."
-                    : "Check Connections looks for tools and refreshes subscriptions that are on.") {
+            section("Connections", note: connectionNote) {
                 ForEach(ProviderSource.allCases, id: \.self) { source in
-                    if source != .codex { Divider() }
+                    if source != .codex { Divider().padding(.leading, 36) }
                     ConnectionRow(source: source, model: model, engine: engine)
                 }
             }
@@ -67,15 +69,16 @@ struct SettingsView: View {
 
     private var grace: some View {
         HStack(spacing: 8) {
-            Text("Grace period")
-            Spacer(minLength: 5)
+            symbol("timer")
+            Text("Grace period").fixedSize()
+            Spacer(minLength: 0)
             Slider(value: Binding(get: { Double(minutes) }, set: { pendingMinutes = Int($0.rounded()) }),
                    in: 0...60) { dragging in
                 editing = dragging
                 if !dragging { commitGrace() }
             }
             .onChange(of: pendingMinutes) { _, _ in if !editing { commitGrace() } }
-            .accessibilityLabel("Grace period in minutes").frame(width: 116)
+            .accessibilityLabel("Grace period in minutes").frame(minWidth: 52, maxWidth: 114)
             Text("\(minutes) min").monospacedDigit().frame(width: 48, alignment: .trailing)
             Stepper("Grace period", value: Binding(get: { minutes }, set: { engine.setGraceMinutes($0) }),
                     in: 0...60)
@@ -92,35 +95,43 @@ struct SettingsView: View {
     }
 
     private var graceExplanation: String {
-        let first = minutes == 0 ? "Kick off at the first verified unused window."
-            : "Using a window within \(minutes) \(minutes == 1 ? "minute" : "minutes") cancels its automatic kickoff."
-        return first + " Each kickoff uses a little quota."
+        minutes == 0 ? "Verified unused windows start immediately. Each kickoff uses quota."
+            : "Use the window first to cancel its kickoff. Each kickoff uses a little quota."
+    }
+
+    private var connectionNote: String {
+        if model.demo { return "Sample data. Your Mac’s settings won’t change." }
+        return engine.isUsageOnly ? "Checks only. Quit and reopen normally to configure kickoffs."
+                                  : "Select a connection for its tool path and setup."
     }
 
     private var powerStatus: String {
         switch model.power.mode {
         case .normal: "System default"
-        case .awake: "Mac awake until quit"
-        case .display: "Mac and screen on until quit"
+        case .awake: "Mac awake"
+        case .display: "Mac and display awake"
         }
     }
 
     private var powerNote: String {
-        model.demo
-            ? "Preview only. On a real Mac, closing the lid can still turn off the screen or put the Mac to sleep."
-            : "Applies until you quit. Closing the lid can still turn off the screen or put your Mac to sleep."
+        if model.demo { return "Closed-lid mode is simulated. Closing the lid can still put a Mac to sleep." }
+        if model.power.mode == .awake { return "The display can sleep. Keep the lid open until you quit." }
+        return "Applies until quit. Closing the lid can still put your Mac to sleep."
     }
 
-    private func setting(_ title: String, info: String? = nil, isOn: Binding<Bool>) -> some View {
-        HStack(spacing: 18) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title)
-                if let info { note(info) }
-            }
+    private func symbol(_ name: String) -> some View {
+        Image(systemName: name).font(.system(size: 13, weight: .medium))
+            .foregroundStyle(.secondary).frame(width: 17).accessibilityHidden(true)
+    }
+
+    private func setting(_ title: String, icon: String, isOn: Binding<Bool>) -> some View {
+        HStack(spacing: 8) {
+            symbol(icon)
+            Text(title)
             Spacer(minLength: 0)
             Toggle(title, isOn: isOn).labelsHidden().toggleStyle(KickerSwitchStyle())
         }
-        .padding(.horizontal, 11).padding(.vertical, 8).frame(minHeight: 37)
+        .padding(.horizontal, 11).frame(minHeight: 37)
     }
 
     private func section<Content: View>(_ title: String, status: String? = nil,
@@ -133,19 +144,19 @@ struct SettingsView: View {
             }.padding(.horizontal, 2)
             VStack(spacing: 0) { content() }
                 .frame(maxWidth: .infinity)
-                .background(.background.opacity(0.65), in: RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.primary.opacity(0.10), lineWidth: 0.8))
+                .background(.background.opacity(0.46), in: RoundedRectangle(cornerRadius: 12))
             note(description).padding(.horizontal, 2)
         }
     }
 
     private func note(_ text: String) -> some View {
-        Text(text).font(.system(size: 12)).lineSpacing(1)
+        Text(text).font(.callout).lineSpacing(1)
             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }
 }
 
 private struct ConnectionRow: View {
+    @ViewState private var expanded = false
     let source: ProviderSource
     let model: AppModel
     let engine: WindowEngine
@@ -159,8 +170,15 @@ private struct ConnectionRow: View {
 
     private var status: String {
         if engine.checks[source] != nil { return "Checking…" }
-        if let issue { return issue.summary }
-        if !engine.isSubscribed(source) { return "Off" }
+        if let issue {
+            switch issue {
+            case .signIn: return "Sign in"
+            case .timeout: return "Timed out"
+            case .missingTool: return "Tool missing"
+            default: return "Unavailable"
+            }
+        }
+        if !engine.isSubscribed(source) { return model.demo ? "Off" : "Tool found" }
         if engine.rows[source.primary]?.reading == nil { return "Not checked" }
         return "Connected"
     }
@@ -180,7 +198,10 @@ private struct ConnectionRow: View {
             switch source {
             case .codex: return "Check your ChatGPT sign-in in the Codex CLI."
             case .antigravity: return "Check your Google sign-in and subscription in Antigravity."
-            case .claude: return model.demo ? "This sample account is disconnected." : "Check the Claude web source in CodexBar."
+            case .claude:
+                if model.demo { return "This sample account is disconnected." }
+                return issue == .signIn ? "CodexBar needs a signed-in claude.ai browser session. Then check connections again."
+                    : "Check the Claude web source in CodexBar."
             }
         case .timeout, .invalidUsage: return "Check connectivity and the CLI version, then try again."
         default: return source == .claude && !model.demo ? "CodexBar checks web usage only. No kickoffs." : nil
@@ -193,22 +214,35 @@ private struct ConnectionRow: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 11) {
-            SubscriptionMark(source: source).frame(width: 17, height: 17)
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(source.title).fontWeight(.medium).fixedSize()
-                    Spacer(minLength: 4)
-                    Text(status).font(.system(size: 12)).foregroundStyle(.secondary)
-                        .multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 0) {
+            Button { expanded.toggle() } label: {
+                HStack(spacing: 8) {
+                    SubscriptionMark(source: source).frame(width: 17, height: 17)
+                    Text(source.title)
+                    Spacer(minLength: 2)
+                    if issue != nil {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                            .font(.caption).accessibilityHidden(true)
+                    }
+                    Text(status).font(.callout).foregroundStyle(.secondary)
+                    Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary).frame(width: 10)
                 }
-                if let path {
-                    Text(path).font(.system(size: 10.5, design: .monospaced)).foregroundStyle(.secondary)
-                        .lineLimit(1).truncationMode(.middle).textSelection(.enabled).help(path)
-                }
-                if let guidance { Text(guidance).font(.system(size: 12)).fixedSize(horizontal: false, vertical: true) }
+                .frame(minHeight: 37).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(source.title + " connection")
+            .accessibilityValue(status + (expanded ? ", expanded" : ", collapsed"))
+            if expanded || issue != nil {
+                VStack(alignment: .leading, spacing: 5) {
+                    if expanded, let path {
+                        Text(path).font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
+                            .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                    }
+                    if let guidance { Text(guidance).font(.callout).fixedSize(horizontal: false, vertical: true) }
+                }.padding(.leading, 25).padding(.bottom, 9)
             }
         }
-        .padding(.horizontal, 11).padding(.vertical, 9)
+        .padding(.horizontal, 11)
     }
 }

@@ -5,9 +5,34 @@ unused five-hour windows while your Mac is awake. One icon shows whether
 kickoffs are running, paused or need attention. Click it for remaining quota,
 the next reset in local time, a countdown and the last successful kickoff.
 
-**All three subscriptions start off in the live app.** Each switch controls
+**All three subscriptions start off on a normal first launch.** Each switch controls
 one subscription. Off stops its checks and kickoffs. A kickoff sends a short
 prompt and consumes a small amount of quota.
+
+## See your real limits without sending prompts
+
+Open **Window Kicker.app**, click its menu icon and choose **View Live Usage**
+when all three subscriptions are off. You can also start the viewer directly
+from a local build, even if you already have a scheduler.
+
+```sh
+./scripts/build-app.zsh
+open -n 'dist/Window Kicker.app' --args --usage-only --show-window
+```
+
+**Live usage** reads the signed-in tools already on your Mac. Each switch
+controls checks for one subscription. The viewer starts all three checks
+in memory, never sends prompts and discards its choices when you quit.
+Close the review window to keep just the menu icon. To set up kickoffs,
+quit the viewer and reopen the regular app after [migration](docs/migration.md).
+
+The popover shows each reported allowance and the last successful update.
+Click a subscription name for its local reset times. Green shows remaining
+quota. The small mark shows the share of the period left. A red mark means
+you have less quota than time remaining at an even pace. Missing reset
+times stay unknown. A weekly-only account has no five-hour meter.
+**Settings → Connections** shows tool status. Click a row for its path.
+Share the demo below when you want to keep your own limits private.
 
 ## Try the native demo
 
@@ -73,7 +98,7 @@ or [display](https://developer.apple.com/documentation/iokit/kiopmassertiontypep
 to sleep when an app prevents idle sleep. The live app uses only the supported
 idle controls. It does not change system power preferences.
 
-## Use the app
+## Enable automatic kickoffs
 
 1. If you have an older local or remote scheduler, [retire it first](docs/migration.md).
    One account should have only one scheduler. The app blocks activation when
@@ -97,10 +122,13 @@ idle controls. It does not change system power preferences.
 
 ### Connections
 
+The viewer and regular app both use these sources. Only the regular
+app can automate a subscription after you explicitly enable it.
+
 | Row | What to have ready | Automatic kickoff |
 | --- | --- | --- |
 | ChatGPT (Codex) | [Codex CLI](https://developers.openai.com/codex/cli/) signed into ChatGPT | `gpt-6-luna` when both five-hour and weekly quotas are verified. Weekly-only accounts are monitored. |
-| Antigravity | [Antigravity CLI](https://antigravity.google/docs/cli/reference/) with a Google subscription | `gemini-4-hydrogen-low` when available. Click the Gemini percentage to see the independent Claude/GPT limit. Only Gemini receives kickoffs. |
+| Antigravity | [Antigravity CLI](https://antigravity.google/docs/cli/reference/) with a Google subscription | `gemini-4-hydrogen-low` when available. Open Antigravity, then Claude & GPT for the additional limit. Only Gemini receives kickoffs. |
 | Claude | Optional [CodexBar CLI](https://github.com/steipete/CodexBar) with its web source configured | Web monitoring only, off by default. Never runs a Claude CLI or sends a Claude prompt. |
 
 The app checks `~/.local/bin`, Homebrew, Volta and standard system directories.

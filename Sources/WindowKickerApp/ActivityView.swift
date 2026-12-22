@@ -9,7 +9,8 @@ struct ActivityView: View {
             VStack(spacing: 8) {
                 Image(systemName: "clock").font(.system(size: 26)).foregroundStyle(.secondary).padding(.bottom, 4)
                 Text("No activity yet").font(.system(size: 15, weight: .semibold))
-                Text("Subscription changes, kickoffs and pauses will appear here.")
+                Text(engine.isUsageOnly ? "Connection changes and usage check errors will appear here." :
+                    "Subscription changes, kickoffs and pauses will appear here.")
                     .font(.system(size: 12)).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center).frame(width: 220)
             }.frame(maxWidth: .infinity, minHeight: 202)

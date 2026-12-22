@@ -5,138 +5,183 @@ struct SubscriptionRow: View {
     let source: ProviderSource
     let engine: WindowEngine
     let preview: Bool
+    @Binding var detailSource: ProviderSource?
     @Binding var expanded: Bool
+    private var detailed: Bool { source == detailSource && !preview }
+
+    private var id: ProviderID { source.primary }
 
     var body: some View {
-        // Only a running countdown needs a second-by-second update. All
-        // scheduling and deadline checks remain in the engine.
-        let ticking = if case .waiting = engine.rows[source.primary]?.decision { true } else { false }
-        TimelineView(.periodic(from: .now, by: ticking ? 1 : 30)) { _ in
+        let ticking = if case .waiting = engine.rows[id]?.decision { true } else { false }
+        TimelineView(.periodic(from: .now, by: ticking ? 1 : 15)) { _ in
             let now = engine.now
             let status = SubscriptionStatus(source, engine: engine, now: now)
-            HStack(alignment: .top, spacing: 10) {
-                SubscriptionMark(source: source).frame(width: 18, height: 18).padding(.top, 1)
-                VStack(alignment: .leading, spacing: preview ? 0 : 8) {
-                    rowTitle(status)
-                    if !preview, let window = status.quota {
-                        QuotaBar(remaining: window.remaining, paused: engine.state.paused)
-                    }
-                    HStack(spacing: 8) {
-                        message(status)
-                        Spacer(minLength: 0)
-                        if status.canKick {
-                            Button("Kick Off Now") {
-                                Task { await engine.kickNow(source.primary) }
+            let usage = UsageDetails(engine.rows[id])
+            VStack(alignment: .leading, spacing: detailed ? 12 : 9) {
+                header(status, usage: usage, now: now)
+                if !preview && status.on && !engine.connecting.contains(source) {
+                    if detailed {
+                        meters(usage, provider: id, now: now)
+                    } else if !usage.allowances.isEmpty {
+                        HStack(alignment: .top, spacing: 20) {
+                            ForEach(usage.allowances) { allowance in
+                                AllowanceMeter(value: allowance, provider: id, now: now, compact: true)
                             }
-                            .buttonStyle(PillStyle())
-                            .help("Check \(source.title) again, then send one prompt if this window is still unused.")
-                            .accessibilityLabel("Kick Off Now for " + source.title)
                         }
                     }
-                    if !preview && source == .antigravity && status.on && expanded {
-                        otherModels(now: now)
-                    }
+                }
+                if let text = message(for: status, usage: usage, now: now) {
+                    action(status, text: text)
+                }
+                if detailed && source == .antigravity && status.on && !usage.allowances.isEmpty {
+                    otherModels(now: now)
                 }
             }
             .padding(.vertical, 12)
         }
     }
 
-    private func rowTitle(_ status: SubscriptionStatus) -> some View {
+    private func header(_ status: SubscriptionStatus, usage: UsageDetails, now: Date) -> some View {
         HStack(spacing: 10) {
-            Text(source.title).fontWeight(.semibold)
-            Spacer(minLength: 0)
-            if !preview {
-                if source == .antigravity && status.on && (status.quota != nil || engine.rows[.partners]?.reading != nil) {
-                    Button { expanded.toggle() } label: {
-                        HStack(spacing: 4) {
-                            Text(status.quota.map { "Gemini · " + Presentation.remaining($0.remaining) } ?? "Other models")
-                                .foregroundStyle(status.quota?.remaining == 0 ? Color.orange : Color.primary)
-                            Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                                .font(.system(size: 10, weight: .semibold))
+            let canExpand = !preview && status.on && !usage.allowances.isEmpty
+            let heading = HStack(spacing: 9) {
+                SubscriptionMark(source: source).frame(width: 18, height: 18)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 5) {
+                        Text(source.title).font(.system(size: 14, weight: .semibold))
+                        if canExpand {
+                            Image(systemName: detailed ? "chevron.down" : "chevron.right")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(.secondary).accessibilityHidden(true)
                         }
-                        .padding(.horizontal, 4)
-                        .frame(height: 20)
-                        .background(.primary.opacity(expanded ? 0.09 : 0), in: RoundedRectangle(cornerRadius: 5))
-                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
-                    .help(expanded ? "Hide other Antigravity limits" : "Show other Antigravity limits")
-                    .accessibilityValue(expanded ? "Expanded" : "Collapsed")
-                } else if let quota = status.quota {
-                    Text(Presentation.remaining(quota.remaining))
-                        .foregroundStyle(quota.remaining == 0 ? Color.orange : Color.primary)
+                    if !preview && status.on {
+                        if engine.checks[source] != nil {
+                            Text("Updating…").font(.callout).foregroundStyle(.secondary)
+                        } else if let date = usage.updatedAt {
+                            Text(Presentation.updated(date, now: now)).font(.callout).foregroundStyle(.secondary)
+                        }
+                    }
                 }
+                Spacer(minLength: 0)
+            }
+            if canExpand {
+                Button { detailSource = detailed ? nil : source } label: {
+                    heading.contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(detailed ? "Hide reset times and usage pace" : "Show reset times and usage pace")
+                .accessibilityLabel(source.title + " details")
+                .accessibilityValue((detailed ? "Expanded, " : "Collapsed, ") +
+                                    Presentation.updated(usage.updatedAt, now: now))
+            } else {
+                heading
+            }
+            if !preview {
                 Toggle(source.title, isOn: Binding(
                     get: { engine.isSubscribed(source) },
-                    set: { engine.setEnabled($0, for: source.primary) }
+                    set: { engine.setEnabled($0, for: id) }
                 ))
                 .toggleStyle(KickerSwitchStyle()).labelsHidden()
                 .disabled(engine.storageFailure || engine.sleeping ||
                     (!status.on && engine.legacyConflict && source != .claude))
-                .help(source == .claude && !engine.isDemo
-                      ? "Check Claude usage via the CodexBar web source. No kickoffs."
-                      : "Turn checks and kickoffs on or off for \(source.title).")
+                .help(switchHelp)
             }
         }
-        .font(.system(size: 12.5, weight: .medium))
-        .frame(minHeight: 20)
     }
 
-    private func message(_ status: SubscriptionStatus) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                if status.issue != nil && status.issue != .unsupportedModel {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange).font(.system(size: 11))
-                }
-                Text(preview ? status.preview : status.headline)
-                    .font(.system(size: 12))
-                    .monospacedDigit().lineSpacing(1)
-                    .foregroundStyle(preview || (!status.on && status.issue == nil) ? .secondary : .primary)
+    private var switchHelp: String {
+        if engine.isUsageOnly { return "Turn live usage checks on or off. This session can’t send prompts." }
+        if source == .claude && !engine.isDemo { return "Check web usage with CodexBar. No kickoffs." }
+        return "Turn checks and kickoffs on or off for \(source.title)."
+    }
+
+    private func meters(_ usage: UsageDetails, provider: ProviderID, now: Date) -> some View {
+        ForEach(usage.allowances) { allowance in
+            AllowanceMeter(value: allowance, provider: provider, now: now)
+        }
+    }
+
+    private func message(for status: SubscriptionStatus, usage: UsageDetails, now: Date) -> String? {
+        if preview { return status.preview }
+        if !status.on && status.issue == nil { return engine.isUsageOnly ? "Off · No usage checks" : status.headline }
+        if status.issue != nil && status.issue != .unsupportedModel {
+            if source == .claude, !engine.isDemo, status.issue == .signIn, let detail = status.detail {
+                return detail
             }
-            if !preview, let detail = status.detail {
-                Text(detail).font(.system(size: 11.5)).foregroundStyle(.secondary)
+            return [status.headline, status.detail].compactMap { $0 }.joined(separator: ". ")
+        }
+        if usage.allowances.isEmpty || engine.connecting.contains(source) { return status.headline }
+        if engine.isUsageOnly {
+            if let weekly = usage.allowances.first(where: { $0.id == .weekly }), weekly.window.remaining == 0 {
+                return "Weekly limit reached"
+            }
+            if usage.allowances.map(\.id) == [.weekly] { return detailed ? "No five-hour limit reported" : nil }
+            return nil
+        }
+        if engine.rows[id]?.sending == true { return status.headline }
+        switch engine.rows[id]?.decision {
+        case .waiting where detailed:
+            return [status.headline, status.detail].compactMap { $0 }.joined(separator: "\n")
+        case .waiting, .cooldown, .ready: return status.headline
+        case .awaitingConfirmation: return status.preview
+        default:
+            if let date = engine.schedule(for: id)?.lastConfirmedAt, (0..<60).contains(now.timeIntervalSince(date)) {
+                return "Window confirmed · " + Presentation.ago(date, now: now)
+            }
+            return status.detail
+        }
+    }
+
+    private func action(_ status: SubscriptionStatus, text: String) -> some View {
+        HStack(alignment: .center, spacing: 6) {
+            if status.issue != nil {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    .font(.callout).accessibilityHidden(true)
+            }
+            Text(text).font(.callout).monospacedDigit().lineSpacing(1)
+                .foregroundStyle(status.canKick || status.issue != nil ? .primary : .secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            if status.canKick {
+                Button("Kick Off Now") { Task { await engine.kickNow(id) } }
+                    .buttonStyle(PillStyle())
+                    .help("Check \(source.title) again, then send one prompt if this window is still unused.")
+                    .accessibilityLabel("Kick Off Now for " + source.title)
             }
         }
-        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func otherModels(now: Date) -> some View {
-        let other = engine.rows[.partners]
-        let window = other?.reading?.weekly?.remaining == 0 ? other?.reading?.weekly : other?.reading?.session
-        return VStack(alignment: .leading, spacing: 4) {
-            Divider().padding(.vertical, 3)
-            HStack {
-                Text("Other models").fontWeight(.semibold)
-                Spacer()
-                if let window, other?.isStale == false { Text(Presentation.remaining(window.remaining)) }
-            }
-            if let window, other?.isStale == false {
-                Text(Presentation.reset(window, now: now, weekly: other?.reading?.weekly?.remaining == 0))
-            } else {
-                Text(other?.issue?.summary ?? "Waiting for usage")
-            }
-            Text("Claude and GPT share this Antigravity limit. Kickoffs use Gemini.")
-                .font(.system(size: 11.5)).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .font(.system(size: 12))
-    }
-}
-
-private struct QuotaBar: View {
-    let remaining: Double
-    let paused: Bool
-
-    var body: some View {
-        GeometryReader { proxy in
-            Capsule().fill(.primary.opacity(0.12))
-                .overlay(alignment: .leading) {
-                    Capsule().fill(paused ? Color.secondary : Color.accentColor)
-                        .frame(width: proxy.size.width * (remaining.isFinite ? min(1, max(0, remaining)) : 0))
+        let other = UsageDetails(engine.rows[.partners])
+        return VStack(alignment: .leading, spacing: 12) {
+            Button { expanded.toggle() } label: {
+                HStack(spacing: 6) {
+                    Text("Claude & GPT").fontWeight(.medium)
+                    Spacer(minLength: 5)
+                    if !expanded, let allowance = other.allowances.first {
+                        Text(Presentation.remaining(allowance.window.remaining)).foregroundStyle(.secondary)
+                    }
+                    Image(systemName: expanded ? "chevron.up" : "chevron.right")
+                        .font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
                 }
-        }.frame(height: 4).accessibilityHidden(true)
+                .font(.callout).frame(minHeight: 22).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("See the separate limit for other Antigravity models.")
+            .accessibilityLabel("Other Antigravity models")
+            .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+            if expanded {
+                if other.allowances.isEmpty {
+                    Text(other.issue?.summary ?? "Waiting for usage").font(.callout).foregroundStyle(.secondary)
+                } else {
+                    meters(other, provider: .partners, now: now)
+                }
+                Text(engine.isUsageOnly ? "This allowance is part of Antigravity." :
+                    "This limit belongs to Antigravity. Kickoffs use Gemini.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }
 

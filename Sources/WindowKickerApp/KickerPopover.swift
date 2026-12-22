@@ -20,21 +20,26 @@ struct KickerPopover: View {
     let model: AppModel
     @ViewState private var path: [KickerPage]
     @ViewState private var expanded: Bool
+    @ViewState private var detailSource: ProviderSource?
     @ViewState private var refreshing = false
     @ViewState private var refreshed = false
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
-    init(engine: WindowEngine, model: AppModel, page: KickerPage = .home, expanded: Bool = false) {
+    init(engine: WindowEngine, model: AppModel, page: KickerPage = .home,
+         detailSource: ProviderSource? = nil, expanded: Bool = false) {
         self.engine = engine
         self.model = model
         _path = State(initialValue: page == .home ? [] : [page])
         _expanded = State(initialValue: expanded)
+        _detailSource = State(initialValue: expanded ? .antigravity : detailSource)
     }
 
     private var page: KickerPage { path.last ?? .home }
 
     private var maximumBodyHeight: CGFloat {
-        let visible = NSScreen.main?.visibleFrame.height ?? 820
+        let pointer = NSEvent.mouseLocation
+        let display = NSScreen.screens.first { $0.frame.contains(pointer) } ?? NSScreen.main
+        let visible = display?.visibleFrame.height ?? 820
         return min(page == .activity ? 420 : 680, max(180, visible - 160))
     }
 
@@ -54,16 +59,19 @@ struct KickerPopover: View {
         }
         .font(.system(size: 13))
         .tint(Color.accentColor)
-        .frame(width: 392)
+        .frame(width: 356)
         .background {
             if reduceTransparency { Color(nsColor: .windowBackgroundColor) }
-            else { Rectangle().fill(.regularMaterial) }
+            else { Rectangle().fill(.thinMaterial) }
         }
         .onChange(of: page) { _, route in
             if route == .settings { model.rescan(); model.login.refresh() }
         }
-        .onChange(of: engine.isSubscribed(.antigravity)) { _, on in
-            if !on { expanded = false }
+        .onChange(of: engine.subscriptions) { _, sources in
+            if let detailSource, !sources.contains(detailSource) { self.detailSource = nil }
+        }
+        .onChange(of: detailSource) { _, source in
+            if source != .antigravity { expanded = false }
         }
     }
 
@@ -74,7 +82,18 @@ struct KickerPopover: View {
                 if engine.storageFailure {
                     warning("Couldn’t save changes. Checks have stopped. Check Application Support and restart Window Kicker.")
                 } else if engine.legacyConflict {
-                    warning("An older Window Kicker job is installed. Automatic and manual kickoffs are blocked until it’s retired.")
+                    warning("An older job is installed. Live usage is available. Kickoffs are blocked until the old job is retired.")
+                }
+                if page == .home && !model.demo && !engine.isUsageOnly &&
+                    engine.subscriptions.isEmpty && !engine.storageFailure {
+                    HStack(spacing: 10) {
+                        Text("See your limits without sending prompts.").font(.callout).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                        Button("View Live Usage") { model.openLiveUsage() }.buttonStyle(PillStyle())
+                    }
+                    .padding(.vertical, 12)
+                    Divider()
                 }
                 if page == .preview {
                     Text(previewExplanation)
@@ -86,7 +105,7 @@ struct KickerPopover: View {
                 ForEach(ProviderSource.allCases, id: \.self) { source in
                     if source != .codex { Divider() }
                     SubscriptionRow(source: source, engine: engine, preview: page == .preview,
-                                    expanded: $expanded)
+                                    detailSource: $detailSource, expanded: $expanded)
                 }
             }
             .padding(.horizontal, 16)
@@ -121,25 +140,30 @@ struct KickerPopover: View {
         if page == .home {
             HStack(spacing: 6) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(page.rawValue).font(.system(size: 15, weight: .semibold))
-                    Text(status).font(.system(size: 11.5)).foregroundStyle(.secondary)
+                    Text(page.rawValue).font(.system(size: 15, weight: .semibold)).fixedSize()
+                    Text(status).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 .layoutPriority(1)
                 Spacer(minLength: 0)
                 sampleMenu
-                Button {
-                    engine.setPaused(!engine.state.paused)
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: engine.state.paused ? "play.fill" : "pause.fill").font(.system(size: 9))
-                        Text(engine.state.paused ? "Resume All" : "Pause All")
+                if engine.isUsageOnly {
+                    Label(model.demo ? "Sample usage" : "Live usage", systemImage: "waveform.path.ecg")
+                        .font(.callout).foregroundStyle(.secondary)
+                } else {
+                    Button {
+                        engine.setPaused(!engine.state.paused)
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: engine.state.paused ? "play.fill" : "pause.fill").font(.system(size: 9))
+                            Text(engine.state.paused ? "Resume All" : "Pause All")
+                        }
                     }
+                    .buttonStyle(PillStyle())
+                    .disabled(engine.storageFailure || (!engine.state.paused && engine.subscriptions.isEmpty))
+                    .help("Pause kickoffs and continue checking usage for enabled subscriptions.")
                 }
-                .buttonStyle(PillStyle())
-                .disabled(engine.storageFailure || (!engine.state.paused && engine.subscriptions.isEmpty))
-                .help("Pause all kickoffs while continuing usage checks for subscriptions that are on.")
             }
-            .padding(.horizontal, 16).frame(minHeight: 64)
+            .padding(.horizontal, 16).frame(minHeight: 58)
         } else {
             ZStack {
                 Text(page.rawValue).font(.system(size: 15, weight: .semibold))
@@ -161,6 +185,11 @@ struct KickerPopover: View {
 
     private var status: String {
         if engine.storageFailure { return "Checks stopped" }
+        if engine.isUsageOnly {
+            if refreshing || !engine.checks.isEmpty { return "Updating usage…" }
+            if engine.subscriptions.isEmpty { return "All subscriptions off" }
+            return "Read only · Kickoffs disabled"
+        }
         if engine.state.paused { return "All kickoffs paused" }
         if engine.health == .warning || engine.legacyConflict { return "Needs attention" }
         if !engine.checks.isEmpty || refreshing { return "Checking usage…" }
@@ -173,7 +202,7 @@ struct KickerPopover: View {
     }
 
     @ViewBuilder private var sampleMenu: some View {
-        if let session = model.demoSession {
+        if !engine.isUsageOnly, let session = model.demoSession {
             Menu {
                 Picker("Sample data", selection: Binding(get: { model.scenario }, set: { model.select($0) })) {
                     ForEach(DemoScenario.allCases, id: \.self) { scenario in
@@ -192,7 +221,10 @@ struct KickerPopover: View {
                     Text("Sample data")
                     Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
                 }
-                .pill()
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .frame(minHeight: 26)
+                .contentShape(Rectangle())
             }
             .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
             .fixedSize()
@@ -201,10 +233,12 @@ struct KickerPopover: View {
     }
 
     private var footer: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 12) {
             if page == .settings {
                 if model.demo {
                     Button("Reset Demo Data") { model.select(.normal) }.buttonStyle(PillStyle())
+                } else if engine.isUsageOnly {
+                    Button("Quit") { model.quit() }.keyboardShortcut("q")
                 } else {
                     Button("Show Data Folder") { NSWorkspace.shared.open(StateStore.directory) }
                         .buttonStyle(PillStyle())
@@ -223,7 +257,9 @@ struct KickerPopover: View {
                     .disabled(busy || (engine.subscriptions.isEmpty && !engine.legacyConflict))
                     .accessibilityLabel("Refresh").help("Refresh usage without sending prompts")
                     .keyboardShortcut("r")
-                    Button("Kickoff Preview") { path.append(.preview) }
+                    if !engine.isUsageOnly {
+                        Button("Kickoff Preview") { path.append(.preview) }
+                    }
                 }
                 if page != .activity {
                     Button("Activity") { path.append(.activity) }
@@ -283,6 +319,7 @@ struct KickerSwitchStyle: ToggleStyle {
                         .padding(.horizontal, 2)
                 }
                 .frame(width: 31, height: 18)
+                .frame(width: 35, height: 25)
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.14), value: configuration.isOn)
                 .contentShape(Rectangle())
         }

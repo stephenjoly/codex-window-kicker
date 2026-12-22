@@ -1,7 +1,9 @@
 # Retiring the older schedulers
 
-This is a separate, opt-in change. Building, opening the demo and running
-the release checks do not unload jobs or change login items.
+This is a separate, opt-in change. You can use **View Live Usage** before
+migration. Its switches control checks for that session only. Building,
+viewing live limits, opening the demo and running the release checks
+leave existing jobs and login items alone.
 
 ## Inspect first
 

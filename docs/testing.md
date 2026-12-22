@@ -4,9 +4,10 @@ Open **Window Kicker Demo.app**. The preview window and menu-bar icon
 share the same subscriptions and controls. The demo never runs a provider
 CLI, prevents sleep, changes login items or writes account history.
 
-1. Choose **Sample data → In use**. Look for three switches, local reset
-   times and an Antigravity countdown with about four minutes remaining.
-   Click the Gemini percentage to show **Other models**. Turn Claude off.
+1. Choose **Sample data → In use**. Look for three switches, separate
+   five-hour and weekly meters and an Antigravity countdown starting
+   around four minutes. Click **Antigravity** for local reset times and
+   usage pace. Open **Claude & GPT** for its other limit. Turn Claude off.
    The other two subscriptions should stay on. **Pause All** stops kickoffs
    while keeping your choices. Click **Resume All** and **Refresh**.
 2. Choose **Sample data → Unused windows**. Open **Kickoff Preview** to
@@ -32,6 +33,29 @@ CLI, prevents sleep, changes login items or writes account history.
 For a hands-free kickoff, choose **Sample data → Reset Demo Data**, then
 **Skip to Next Change** twice. The first skip reaches the Antigravity
 deadline. The second reaches its confirmation check.
+
+## Review your own usage
+
+1. With a local build, run
+   `open -n 'dist/Window Kicker.app' --args --usage-only --show-window`.
+   Alternatively, choose **View Live Usage** in the regular app with all
+   subscriptions off. Look for **Live usage** and **Kickoffs disabled**.
+   The optional review window opens with Antigravity details expanded if
+   it has a reading. The menu icon opens the compact subscription list.
+2. Check **ChatGPT (Codex)** and **Antigravity**. A provider that only
+   reports weekly limits should show only a weekly meter. Expand a
+   subscription for the exact local reset times. A missing reset time
+   should have no pace marker. The Claude row uses CodexBar's web source.
+3. Turn one subscription off. Its readings should disappear. Click
+   **Refresh** and check that the other subscriptions update. **Activity**
+   should show connection events. There should be no kickoff controls.
+4. Open **Settings** and select a connection to see its tool path. Leave
+   the power switches off during this check. Close the review window and
+   open the popover from the menu icon. Choose **Quit** to stop the checks.
+
+This walkthrough reads your accounts. For a private offline comparison,
+look at `usage-only.png` in the release screenshots. It uses synthetic
+numbers, including a weekly-only subscription and a missing web session.
 
 ## Local verification
 

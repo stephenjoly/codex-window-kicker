@@ -22,15 +22,17 @@ struct WindowKickerApp: App {
         .menuBarExtraStyle(.window)
 
         // A discoverable, keyboard-accessible copy of the real menu content
-        // for the isolated demo. The live app launches without a window.
-        Window("Window Kicker Demo", id: "demo") {
-            if model.demo, let engine = model.engine {
-                KickerPopover(engine: engine, model: model)
+        // for the demo or an explicitly requested read-only review.
+        // Ordinary launches still present only the menu bar icon.
+        Window(model.demo ? "Window Kicker Demo" : "Window Kicker", id: "review") {
+            if model.showReviewWindow, let engine = model.engine {
+                KickerPopover(engine: engine, model: model,
+                              detailSource: engine.isUsageOnly ? .antigravity : nil)
                     .id(ObjectIdentifier(engine))
                     .containerBackground(.regularMaterial, for: .window)
             }
         }
-        .defaultLaunchBehavior(model.demo && model.renderDirectory == nil ? .presented : .suppressed)
+        .defaultLaunchBehavior(model.showReviewWindow ? .presented : .suppressed)
         .restorationBehavior(.disabled)
         .windowResizability(.contentSize)
         .commandsRemoved()
@@ -91,6 +93,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+/// The live viewer is only handed a reader. It cannot initiate a model request.
+private struct InstalledUsageReader: QuotaReader {
+    func read(_ source: ProviderSource) async -> [ProviderReading] {
+        await LiveGateway(paths: InstalledGateway.paths(), runner: LocalCLI()).readUsage(source)
+    }
+}
+
 private struct InstalledGateway: QuotaGateway {
     static func paths() -> [ProviderSource: URL] {
         var paths: [ProviderSource: URL] = [:]
@@ -111,6 +120,7 @@ private struct InstalledGateway: QuotaGateway {
 final class AppModel {
     static let shared = AppModel()
     let demo: Bool
+    let showReviewWindow: Bool
     let renderDirectory: URL?
     let power: PowerController
     var demoLogin = false
@@ -131,10 +141,14 @@ final class AppModel {
         }
         demo = args.contains("--demo") || render != nil
             || Bundle.main.object(forInfoDictionaryKey: "WindowKickerDemo") as? Bool == true
+        let usageOnly = !demo && args.contains("--usage-only")
+        showReviewWindow = render == nil && (demo || (usageOnly && args.contains("--show-window")))
         power = PowerController(demo: demo)
-        login = LoginItem(demo ? nil : SMAppService.mainApp)
+        login = LoginItem(demo || usageOnly ? nil : SMAppService.mainApp)
         if demo {
             select(.normal, start: false)
+        } else if usageOnly {
+            openLiveUsage(start: false)
         } else {
             rescan()
             do {
@@ -145,6 +159,22 @@ final class AppModel {
             } catch {
                 launchError = "Window Kicker couldn’t read its saved state. Check the files in Application Support before restarting. Kickoffs are stopped."
             }
+        }
+    }
+
+    /// This is a separate session. A normal launch still starts with
+    /// everything off on first use, and the demo never touches live tools.
+    func openLiveUsage(start: Bool = true) {
+        guard !demo, engine == nil || (engine?.subscriptions.isEmpty == true
+            && engine?.storageFailure == false && engine?.isUsageOnly == false) else { return }
+        do {
+            rescan()
+            let live = try WindowEngine(usageOnly: InstalledUsageReader())
+            engine?.stop()
+            engine = live
+            if start { live.start() }
+        } catch {
+            launchError = "Couldn’t start live usage. Quit and try again."
         }
     }
 
