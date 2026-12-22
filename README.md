@@ -24,6 +24,22 @@ installed app untouched.
 4. Use **Sample data → Reset Demo Data** to start over. After **Quit**, click
    the Window Kicker icon on the simulated desktop to reopen the demo.
 
+### Try the Power settings in the HTML preview
+
+In **Settings → Power**, turn on **Keep Mac Awake** to simulate agents and
+window checks continuing while the screen sleeps. Choose **Keep Awake
+with Lid Closed** to simulate keeping both the Mac and built-in display on
+without an external monitor. Either switch can be your starting point.
+
+Turning off the closed-lid option leaves **Keep Mac Awake** on. Turning off
+**Keep Mac Awake** clears both switches. **Pause All** pauses kickoffs only.
+**Quit** ends the simulated session. **Activity** lists each change.
+
+These controls exist only in the HTML preview and never change power settings.
+Apple says closing the lid can still put the [Mac](https://developer.apple.com/documentation/iokit/kiopmassertiontypepreventuseridlesystemsleep)
+or [display](https://developer.apple.com/documentation/iokit/kiopmassertiontypepreventuseridledisplaysleep)
+to sleep when an app prevents idle sleep.
+
 ## Try the native demo without an account
 
 Build with the Swift 6 toolchain from Xcode or Command Line Tools on a Mac.

@@ -21,6 +21,10 @@ alongside the native scheduler for the same account.
   Claude/GPT read-only and simulates Open at Login. Native automation still
   starts off. The native app requires an available GPT model before it can
   enable kickoffs for the Antigravity Claude/GPT group.
+- The HTML Power switches simulate three states. The default allows sleep,
+  the first keeps the Mac awake and the second includes the built-in display
+  with the lid closed. No monitor or browser wake lock is required to try the
+  demo. Quit ends the simulation. The native app has no power controls.
 - The native demo uses DemoGateway and MemoryStore. Offline tests use fixture
   transports and temporary state. Run `./scripts/test.zsh` on macOS.
 - Never persist raw CLI responses, email addresses or authentication data.
