@@ -47,6 +47,31 @@ struct SubscriptionTests {
         #expect(e.schedule(for: .partners)?.lastAttemptAt == nil)
     }
 
+    @Test func movingGeminiDemoShowsOnlyVerifiedCountdownAndOneActivation() async throws {
+        let demo = try await session(.moving)
+        let e = demo.engine
+        let start = e.now
+        #expect(!e.canKickNow(.gemini))
+        await demo.skipToNextChange()
+        let status = SubscriptionStatus(.antigravity, engine: e, now: e.now)
+        #expect(status.preview.hasPrefix("Window unused. Auto kickoff in"))
+        #expect(status.canKick && status.quota?.resetsAt == nil)
+        let meters = UsageDetails(e.rows[.gemini]).allowances
+        #expect(meters.first?.resetStatus == "Window unused")
+        #expect(meters.first?.timeRemaining(at: e.now) == nil)
+        #expect(meters.last?.timeRemaining(at: e.now) != nil)
+        #expect(e.rows[.gemini]?.reading?.session?.resetsAt != nil)
+        #expect(e.rows[.partners]?.reading?.session?.resetsAt != nil)
+        await demo.skipToNextChange()
+        #expect(e.rows[.gemini]?.decision == .awaitingConfirmation)
+        #expect((599...602).contains(e.now.timeIntervalSince(start)))
+        await demo.skipToNextChange()
+        #expect(e.schedule(for: .gemini)?.lastConfirmedAt != nil)
+        #expect(UsageDetails(e.rows[.gemini]).allowances.first?.timeRemaining(at: e.now) != nil)
+        #expect(e.state.activity.filter { $0.message.hasPrefix("Prompt accepted") }.count == 1)
+        #expect(e.schedule(for: .partners)?.lastAttemptAt == nil)
+    }
+
     @Test func pausePreservesChoicesAndDisablesManualSending() async throws {
         let demo = try await session(.idle)
         let e = demo.engine

@@ -37,6 +37,17 @@ For a hands-free kickoff, choose **Sample data → Reset Demo Data**, then
 **Skip to Next Change** twice. The first skip reaches the Antigravity
 deadline. The second reaches its confirmation check.
 
+## Verify a moving Gemini reset
+
+1. Choose **Sample data → Moving Gemini reset**. In **Overview** and
+   **Antigravity**, look for **Checking window…** at 100%. Open
+   **Kickoff Preview**. Gemini should have no **Kick Off Now** button yet.
+2. Choose **Skip to Next Change**. Look for **Window unused** with about
+   nine minutes of a ten-minute wait left. The five-hour meter has no
+   reset countdown or pace mark. The weekly meter keeps both.
+3. Skip again to see **Prompt accepted**, then once more for **Window
+   confirmed**. Check **Activity** for one acceptance and one confirmation.
+
 ## Review your own usage
 
 1. With a local build, run

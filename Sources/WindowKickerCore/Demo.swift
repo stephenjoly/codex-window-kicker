@@ -4,6 +4,7 @@ public enum DemoScenario: String, CaseIterable, Sendable {
     case normal = "In use"
     case fresh = "First launch"
     case idle = "Unused windows"
+    case moving = "Moving Gemini reset"
     case limits = "Usage limits"
     case failure = "Connection errors"
 }
@@ -100,6 +101,10 @@ public actor DemoGateway: QuotaGateway {
         if id != .partners && (scenario == .idle || (scenario == .normal && id == .gemini)) {
             remaining = 1; reset = nil
         }
+        if scenario == .moving, id == .gemini {
+            remaining = 1
+            reset = now.addingTimeInterval(18000)
+        }
         if let at = sent[id], now >= at.addingTimeInterval(15), now < at.addingTimeInterval(18000) {
             remaining = 0.999; reset = at.addingTimeInterval(18000)
         }
@@ -119,15 +124,21 @@ public actor DemoGateway: QuotaGateway {
     }
 
     public func send(_ candidate: ProviderReading) async throws {
+        try await send(candidate, verifying: KickSchedule())
+    }
+
+    public func send(_ candidate: ProviderReading, verifying schedule: KickSchedule) async throws {
         try Task.checkCancellation()
         let now = clock()
         let current = reading(candidate.provider, now: now)
+        let moving = scenario == .moving && schedule.verifiedMovement(for: candidate)
+            && current.session?.resetsAt == now.addingTimeInterval(18000)
         guard candidate.provider != .partners,
               (0...300).contains(now.timeIntervalSince(candidate.observedAt)),
               candidate.issue == nil, current.issue == nil,
               candidate.accountID == current.accountID, candidate.model == current.model,
-              candidate.session == current.session, candidate.weekly == current.weekly,
-              current.session?.remaining == 1, current.session?.resetsAt == nil,
+              moving || (candidate.session == current.session && current.session?.resetsAt == nil),
+              candidate.weekly == current.weekly, current.session?.remaining == 1,
               let weekly = current.weekly, weekly.remaining > 0,
               sent[candidate.provider].map({ now >= $0.addingTimeInterval(18000) }) ?? true else {
             throw ProviderIssue.rejected

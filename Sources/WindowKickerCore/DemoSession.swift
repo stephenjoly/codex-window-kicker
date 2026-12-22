@@ -35,7 +35,7 @@ public final class DemoSession {
         for source in engine.subscriptions {
             guard let row = engine.rows[source.primary], let usage = row.reading, row.issue == nil else { continue }
             switch row.decision {
-            case .waiting(let date), .cooldown(let date): dates.append(date)
+            case .checkingWindow(let date), .waiting(let date), .cooldown(let date): dates.append(date)
             case .awaitingConfirmation:
                 if let date = engine.nextChecks[source] { dates.append(date) }
             default:

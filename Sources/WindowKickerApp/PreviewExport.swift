@@ -119,6 +119,20 @@ enum PreviewExport {
                 case .fresh:
                     guard engine.state.activity.isEmpty, engine.subscriptions.isEmpty else { throw ExportError.invalidState }
                     try await show("empty-activity", .activity)
+                case .moving:
+                    guard case .checkingWindow = engine.rows[.gemini]?.decision, !engine.canKickNow(.gemini)
+                        else { throw ExportError.invalidState }
+                    try await show("gemini-checking", detail: .antigravity)
+                    await session.skipToNextChange()
+                    guard engine.canKickNow(.gemini) else { throw ExportError.invalidState }
+                    try await show("gemini-unused", detail: .antigravity)
+                    try await show("gemini-preview", .preview)
+                    await session.skipToNextChange()
+                    guard engine.rows[.gemini]?.decision == .awaitingConfirmation else { throw ExportError.invalidState }
+                    try await show("gemini-accepted", detail: .antigravity)
+                    await session.skipToNextChange()
+                    guard engine.schedule(for: .gemini)?.lastConfirmedAt != nil else { throw ExportError.invalidState }
+                    try await show("gemini-confirmed", detail: .antigravity)
                 case .idle:
                     guard engine.subscriptions.allSatisfy({ engine.canKickNow($0.primary) }) else {
                         throw ExportError.invalidState
