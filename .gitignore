@@ -3,3 +3,8 @@ state/
 .DS_Store
 *.plist
 !launchd/*.plist.template
+!app/Info.plist
+.build/
+.swiftpm/
+*.xcuserstate
+dist/

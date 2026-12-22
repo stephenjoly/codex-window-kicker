@@ -1,0 +1,20 @@
+# Window Kicker
+
+The native app targets macOS 15 and Swift 6. The original zsh utility at
+the repository root remains a standalone legacy installation. Do not run it
+alongside the native scheduler for the same account.
+
+- WindowKickerCore owns provider transport, eligibility, persistence and the
+  in-process scheduler. The UI observes WindowEngine on the main actor.
+- Only a scheduled observation can initiate a prompt. Enabling binds one
+  provider to a fingerprint. Refresh and Dry Check never dispatch a prompt.
+  A changed identity requires disabling and explicitly enabling again.
+- Every attempt is recorded before dispatch. A confirmed CLI response and a
+  later observed window activation are separate events. Sleep, pause, Quit
+  and failed polls invalidate evidence of continuous inactivity.
+- Quota windows are identified by their durations or IDs. Weekly-only Codex
+  is a normal state. Antigravity has separate Gemini and third-party buckets.
+  Claude has no execution path. Its optional monitor uses CodexBar web only.
+- The preview uses DemoGateway and MemoryStore. Offline tests use fixture
+  transports and temporary state. Run `./scripts/test.zsh` on macOS.
+- Never persist raw CLI responses, email addresses or authentication data.

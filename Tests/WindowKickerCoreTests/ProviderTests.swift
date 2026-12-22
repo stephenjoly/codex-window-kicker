@@ -1,0 +1,153 @@
+import Foundation
+import Testing
+@testable import WindowKickerCore
+
+private actor FixtureCLI: CLIExecuting {
+    var results: [CLIResult]
+    var requests: [CLIRequest] = []
+    init(_ strings: [String]) { results = strings.map { CLIResult(status: 0, output: Data($0.utf8)) } }
+    func run(_ request: CLIRequest) throws -> CLIResult {
+        requests.append(request)
+        guard !results.isEmpty else { throw ProviderIssue.timeout }
+        return results.removeFirst()
+    }
+    func captured() -> [CLIRequest] { requests }
+}
+
+struct ProviderTests {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    static func codex(primary: String = #"{"usedPercent":0,"windowDurationMins":10080,"resetsAt":1800604800}"#,
+                      secondary: String = "null", email: String = "synthetic@example.invalid", model: String = "gpt-6-luna") -> String {
+        """
+        {"id":1,"result":{"userAgent":"fixture"}}
+        {"id":2,"result":{"account":{"type":"chatgpt","email":"\(email)"}}}
+        {"id":3,"result":{"rateLimits":{"primary":\(primary),"secondary":\(secondary)}}}
+        {"id":4,"result":{"data":[{"model":"\(model)","hidden":false}],"nextCursor":null}}
+        """
+    }
+    static let usage = #"{"command":{"data":{"groups":[{"buckets":[{"id":"gemini-5h","window":"5h","remaining_fraction":1},{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.8},{"id":"3p-5h","window":"5h","remaining_fraction":1,"reset_time":"2027-01-15T12:30:00.123Z"},{"id":"3p-weekly","window":"weekly","remaining_fraction":0.9}]}]}}}"#
+    static let models = "gemini-4-hydrogen-low\ngpt-6-luna\nclaude-do-not-use"
+    @Test func weeklyPrimaryDoesNotBecomeSession() throws {
+        let reading = try LiveGateway.codex(Data(Self.codex().utf8), at: now)
+        #expect(reading.session == nil)
+        #expect(reading.weekly?.remaining == 1)
+        #expect(reading.accountID?.count == 64)
+        #expect(reading.accountID?.contains("synthetic") == false)
+    }
+    @Test func swappedDurations() throws {
+        let session = #"{"usedPercent":25,"windowDurationMins":300,"resetsAt":1800018000}"#
+        let reading = try LiveGateway.codex(Data(Self.codex(secondary: session).utf8), at: now)
+        #expect(reading.session?.remaining == 0.75)
+        #expect(reading.weekly?.remaining == 1)
+    }
+    @Test(arguments: ["-1", "101", "true", "\"0\"", "null"])
+    func invalidPercent(_ percent: String) {
+        let raw = "{\"usedPercent\":\(percent),\"windowDurationMins\":300}"
+        #expect(throws: (any Error).self) { try LiveGateway.codex(Data(Self.codex(primary: raw).utf8), at: now) }
+    }
+    @Test func rejectsDuplicateAndMissingReplies() {
+        let fixture = Self.codex()
+        #expect(throws: (any Error).self) { try LiveGateway.codex(Data((fixture + "\n" + fixture).utf8), at: now) }
+        #expect(throws: (any Error).self) { try LiveGateway.codex(Data("{}".utf8), at: now) }
+    }
+    @Test func unsupportedModelIsVisibleButBlocked() throws {
+        let reading = try LiveGateway.codex(Data(Self.codex(model: "gpt-untrusted").utf8), at: now)
+        #expect(reading.issue == .unsupportedModel)
+        #expect(reading.weekly != nil)
+    }
+    @Test func loginStatusSuppliesIdentityWithoutUsageEmail() throws {
+        let identity = try LiveGateway.loginIdentity(Data("Signed in as synthetic@example.invalid\n".utf8))
+        let rows = try LiveGateway.antigravity(Data(Self.usage.utf8), models: Data(Self.models.utf8), identity: identity, at: now)
+        #expect(rows.map(\.provider) == [.gemini, .partners])
+        #expect(rows[0].accountID == rows[1].accountID)
+        #expect(rows[0].session?.resetsAt == nil)
+        #expect(rows[1].session?.resetsAt != nil)
+        #expect(rows[1].model == "gpt-6-luna")
+    }
+    @Test func ambiguousIdentityBlocked() {
+        #expect(throws: ProviderIssue.identity) { try LiveGateway.loginIdentity(Data("a@example.invalid b@example.invalid".utf8)) }
+        #expect(throws: ProviderIssue.signIn) { try LiveGateway.loginIdentity(Data("Not signed in".utf8)) }
+    }
+    @Test(arguments: ["2", "-0.1", "true", "\"1\""])
+    func malformedBuckets(_ fraction: String) {
+        let usage = Self.usage.replacingOccurrences(of: "\"remaining_fraction\":1", with: "\"remaining_fraction\":\(fraction)")
+        #expect(throws: (any Error).self) { try LiveGateway.antigravity(Data(usage.utf8), models: Data(Self.models.utf8), identity: "synthetic@example.invalid", at: now) }
+    }
+    @Test func resetAndWindowMustBeValid() {
+        for usage in [Self.usage.replacingOccurrences(of: "2027-01-15T12:30:00.123Z", with: "tomorrow"), Self.usage.replacingOccurrences(of: "\"window\":\"5h\"", with: "\"window\":\"weekly\"")] {
+            #expect(throws: (any Error).self) { try LiveGateway.antigravity(Data(usage.utf8), models: Data(Self.models.utf8), identity: "synthetic@example.invalid", at: now) }
+        }
+    }
+    @Test func incidentalPathsDoNotAuthorizeModels() throws {
+        let rows = try LiveGateway.antigravity(Data(Self.usage.utf8), models: Data("/tmp/gpt-6-luna /tmp/gemini-4-hydrogen-low Claude".utf8), identity: "synthetic@example.invalid", at: now)
+        #expect(rows.allSatisfy { $0.issue == .unsupportedModel })
+    }
+    @Test func missingToolReturnsEverySourceProvider() async {
+        let gateway = LiveGateway(paths: [:], runner: FixtureCLI([]))
+        let rows = await gateway.read(.antigravity)
+        #expect(rows.count == 2)
+        #expect(rows.allSatisfy { $0.issue == .missingTool })
+    }
+    @Test func neverDispatchesClaude() async {
+        let transport = FixtureCLI([])
+        let gateway = LiveGateway(paths: [:], runner: transport)
+        await #expect(throws: ProviderIssue.unsupportedModel) { try await gateway.send(ProviderReading(provider: .claude, observedAt: now)) }
+        #expect(await transport.captured().isEmpty)
+    }
+    @Test func identityMismatchBlocksBeforeDispatch() async throws {
+        let transport = FixtureCLI([Self.codex(email: "other@example.invalid")])
+        let gateway = LiveGateway(paths: [.codex: URL(fileURLWithPath: "/synthetic/codex")], runner: transport)
+        let reading = try LiveGateway.codex(Data(Self.codex().utf8), at: now)
+        await #expect(throws: ProviderIssue.accountChanged) { try await gateway.send(reading) }
+        #expect(await transport.captured().count == 1)
+    }
+    @Test func guardedCodexSendAndUncertainOutcome() async throws {
+        let fixture = Self.codex(secondary: #"{"usedPercent":0,"windowDurationMins":300}"#)
+        let reading = try LiveGateway.codex(Data(fixture.utf8), at: now)
+        for response in ["pong\n", "unexpected"] {
+            let transport = FixtureCLI([fixture, response])
+            let gateway = LiveGateway(paths: [.codex: URL(fileURLWithPath: "/synthetic/codex")], runner: transport)
+            if response == "pong\n" { try await gateway.send(reading) }
+            else { await #expect(throws: ProviderIssue.unconfirmed) { try await gateway.send(reading) } }
+            let requests = await transport.captured()
+            #expect(requests.count == 2)
+            #expect(requests[0].finalResponseID == 4)
+            #expect(requests[1].arguments.contains("--ignore-user-config"))
+            #expect(requests[1].arguments.contains("shell_tool"))
+        }
+    }
+    @Test func agySendRechecksLoginAndDisablesCredits() async throws {
+        let login = "Signed in as synthetic@example.invalid"
+        let transport = FixtureCLI([login, Self.usage, Self.models, login, #"{"status":"SUCCESS","response":"pong"}"#])
+        let gateway = LiveGateway(paths: [.antigravity: URL(fileURLWithPath: "/synthetic/agy")], runner: transport)
+        let reading = try LiveGateway.antigravity(Data(Self.usage.utf8), models: Data(Self.models.utf8), identity: "synthetic@example.invalid", at: now)[0]
+        try await gateway.send(reading)
+        let requests = await transport.captured()
+        #expect(requests.count == 5)
+        #expect(requests[0].arguments == ["login", "--status"])
+        #expect(requests[3].arguments == ["login", "--status"])
+        #expect(requests[4].arguments.contains { $0.contains("\"useG1Credits\":false") })
+        #expect(requests[4].arguments.contains("--no-server"))
+        #expect(!requests[4].arguments.contains("--dangerously-skip-permissions"))
+    }
+    @Test func interveningActivityAndMissingWeeklyNeverSend() async throws {
+        let initial = Self.codex(secondary: #"{"usedPercent":0,"windowDurationMins":300}"#)
+        let reading = try LiveGateway.codex(Data(initial.utf8), at: now)
+        for payload in [Self.codex(secondary: #"{"usedPercent":2,"windowDurationMins":300}"#),
+                        Self.codex(primary: #"{"usedPercent":0,"windowDurationMins":300}"#)] {
+            let transport = FixtureCLI([payload])
+            let gateway = LiveGateway(paths: [.codex: URL(fileURLWithPath: "/synthetic/codex")], runner: transport)
+            await #expect(throws: ProviderIssue.rejected) { try await gateway.send(reading) }
+            #expect(await transport.captured().count == 1)
+        }
+    }
+    @Test func loginWithAuthFailureCannotSupplyIdentity() {
+        #expect(throws: ProviderIssue.signIn) { try LiveGateway.loginIdentity(Data("Not signed in: synthetic@example.invalid".utf8)) }
+    }
+    @Test func claudeWebOnlyMonitoring() throws {
+        let raw = #"[{"provider":"claude","usage":{"accountEmail":"synthetic@example.invalid","primary":{"usedPercent":12,"resetsAt":null}}}]"#
+        let reading = try LiveGateway.claude(Data(raw.utf8), at: now)
+        #expect(reading.model == nil)
+        #expect(reading.session?.remaining == 0.88)
+    }
+}
