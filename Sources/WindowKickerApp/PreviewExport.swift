@@ -43,10 +43,16 @@ enum PreviewExport {
                 switch scenario {
                 case .normal:
                     guard engine.canKickNow(.gemini), engine.subscriptions.count == 3 else { throw ExportError.invalidState }
+                    let saved = engine.state
+                    let nextChecks = engine.nextChecks
                     try await show("codex-detail", detail: .codex)
                     try await show("antigravity-detail", detail: .antigravity)
                     try await show("antigravity-limits", expanded: true)
                     try await show("claude-detail", detail: .claude)
+                    guard engine.state.activity == saved.activity, engine.state.bindings == saved.bindings,
+                          engine.state.history == saved.history, engine.nextChecks == nextChecks else {
+                        throw ExportError.invalidState
+                    }
                     let viewer = try WindowEngine(usageOnly: SampleReader(), automatic: false)
                     viewer.start()
                     await viewer.check(.scheduled)
@@ -54,8 +60,20 @@ enum PreviewExport {
                           viewer.rows[.codex]?.reading?.session == nil,
                           viewer.rows[.gemini]?.reading?.weekly != nil,
                           viewer.rows[.claude]?.issue == .signIn else { throw ExportError.invalidState }
-                    try await capture(KickerPopover(engine: viewer, model: model, detailSource: .antigravity),
-                                      scheme, base.appending(path: "usage-only.png"))
+                    func sampleTab(_ name: String, _ source: ProviderSource?) async throws {
+                        let menu = KickerPopover(engine: viewer, model: model, detailSource: source)
+                        try await capture(menu, scheme, base.appending(path: name + ".png"))
+                    }
+                    try await sampleTab("usage-overview", nil)
+                    try await sampleTab("usage-weekly", .codex)
+                    try await sampleTab("usage-only", .antigravity)
+                    try await sampleTab("usage-disconnected", .claude)
+                    viewer.setEnabled(false, for: .gemini)
+                    try await sampleTab("usage-off", .antigravity)
+                    guard viewer.rows[.partners] == nil, viewer.nextChecks[.antigravity] == nil,
+                          viewer.state.history.isEmpty, viewer.state.bindings.isEmpty else {
+                        throw ExportError.invalidState
+                    }
                     viewer.stop()
                     try await show("activity", .activity)
                     try await show("settings", .settings)

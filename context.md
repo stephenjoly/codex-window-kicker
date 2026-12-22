@@ -9,8 +9,10 @@ scheduler per subscription.
   actor. Closing the popover keeps checks running. Quit ends the session.
 - The approved standalone design is `preview/window-kicker.html`. Keep
   its styles, icons and sample data in one shareable offline file.
-  The native menu and demo share the same SwiftUI views. Subscriptions,
-  Kickoff Preview, Activity and Settings stay inside the popover.
+  The native menu and demo share SwiftUI views. Overview, ChatGPT,
+  Antigravity and Claude are tabs in the native popover. Kickoff Preview,
+  Activity and Settings keep the selected tab when you return. The
+  standalone HTML preview retains the earlier subscription list.
 - ChatGPT (Codex), Antigravity and Claude each have one switch. Off stops
   checks and kickoffs. The regular app starts with all three off. The HTML
   preview and native demo start with three sample subscriptions on.

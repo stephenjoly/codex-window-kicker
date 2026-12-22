@@ -26,11 +26,16 @@ in memory, never sends prompts and discards its choices when you quit.
 Close the review window to keep just the menu icon. To set up kickoffs,
 quit the viewer and reopen the regular app after [migration](docs/migration.md).
 
-The popover shows each reported allowance and the last successful update.
-Click a subscription name for its local reset times. Green shows remaining
-quota. The small mark shows the share of the period left. A red mark means
-you have less quota than time remaining at an even pace. Missing reset
-times stay unknown. A weekly-only account has no five-hour meter.
+**Overview** shows all three subscriptions. Click a name or choose the
+**ChatGPT**, **Antigravity** or **Claude** tab for full-width meters, the
+last update and local reset times. Use **⌘1** through **⌘4** to switch tabs
+in order. Opening a tab never changes the switch or sends a prompt. Use
+**Back** in Settings, Activity or Kickoff Preview to return to your tab.
+
+The green bar shows how much quota remains. The small mark shows the
+share of the period left. It turns red when usage is ahead of an even
+pace. Missing reset times stay unknown. A weekly-only account has no
+five-hour meter.
 **Settings → Connections** shows tool status. Click a row for its path.
 Share the demo below when you want to keep your own limits private.
 

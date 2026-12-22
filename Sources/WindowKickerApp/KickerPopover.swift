@@ -40,13 +40,14 @@ struct KickerPopover: View {
         let pointer = NSEvent.mouseLocation
         let display = NSScreen.screens.first { $0.frame.contains(pointer) } ?? NSScreen.main
         let visible = display?.visibleFrame.height ?? 820
-        return min(page == .activity ? 420 : 680, max(180, visible - 160))
+        let chrome: CGFloat = page == .home ? 178 : 160
+        return min(page == .activity ? 420 : 680, max(180, visible - chrome))
     }
 
     var body: some View {
         VStack(spacing: 0) {
             header
-            Divider()
+            Divider().padding(.horizontal, page == .home ? 16 : 0)
             ViewThatFits(in: .vertical) {
                 content.fixedSize(horizontal: false, vertical: true)
                 ScrollView { content }.frame(height: maximumBodyHeight)
@@ -55,11 +56,12 @@ struct KickerPopover: View {
             .fixedSize(horizontal: false, vertical: true)
             .id(page)
             Divider()
+            if page == .home { sessionBar }
             footer
         }
         .font(.system(size: 13))
         .tint(Color.accentColor)
-        .frame(width: 356)
+        .frame(width: 344)
         .background {
             if reduceTransparency { Color(nsColor: .windowBackgroundColor) }
             else { Rectangle().fill(.thinMaterial) }
@@ -67,8 +69,8 @@ struct KickerPopover: View {
         .onChange(of: page) { _, route in
             if route == .settings { model.rescan(); model.login.refresh() }
         }
-        .onChange(of: engine.subscriptions) { _, sources in
-            if let detailSource, !sources.contains(detailSource) { self.detailSource = nil }
+        .onChange(of: engine.isSubscribed(.antigravity)) { _, on in
+            if !on { expanded = false }
         }
         .onChange(of: detailSource) { _, source in
             if source != .antigravity { expanded = false }
@@ -102,10 +104,16 @@ struct KickerPopover: View {
                         .padding(.vertical, 12)
                     Divider()
                 }
-                ForEach(ProviderSource.allCases, id: \.self) { source in
-                    if source != .codex { Divider() }
-                    SubscriptionRow(source: source, engine: engine, preview: page == .preview,
+                if page == .home, let source = detailSource {
+                    SubscriptionRow(source: source, engine: engine, preview: false,
                                     detailSource: $detailSource, expanded: $expanded)
+                        .id(source)
+                } else {
+                    ForEach(ProviderSource.allCases, id: \.self) { source in
+                        if source != .codex { Divider() }
+                        SubscriptionRow(source: source, engine: engine, preview: page == .preview,
+                                        detailSource: $detailSource, expanded: $expanded)
+                    }
                 }
             }
             .padding(.horizontal, 16)
@@ -136,34 +144,39 @@ struct KickerPopover: View {
         }
     }
 
-    @ViewBuilder private var header: some View {
-        if page == .home {
-            HStack(spacing: 6) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(page.rawValue).font(.system(size: 15, weight: .semibold)).fixedSize()
-                    Text(status).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
-                }
-                .layoutPriority(1)
+    private var sessionBar: some View {
+        HStack(spacing: 8) {
+            if engine.isUsageOnly {
+                Label(model.demo ? "Sample usage" : "Live usage", systemImage: "waveform.path.ecg")
+                    .fontWeight(.medium)
+                Spacer(minLength: 0)
+                Text(status).foregroundStyle(.secondary)
+            } else {
+                Text(status).foregroundStyle(.secondary).lineLimit(1).layoutPriority(1)
                 Spacer(minLength: 0)
                 sampleMenu
-                if engine.isUsageOnly {
-                    Label(model.demo ? "Sample usage" : "Live usage", systemImage: "waveform.path.ecg")
-                        .font(.callout).foregroundStyle(.secondary)
-                } else {
-                    Button {
-                        engine.setPaused(!engine.state.paused)
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: engine.state.paused ? "play.fill" : "pause.fill").font(.system(size: 9))
-                            Text(engine.state.paused ? "Resume All" : "Pause All")
-                        }
+                Button {
+                    engine.setPaused(!engine.state.paused)
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: engine.state.paused ? "play.fill" : "pause.fill").font(.system(size: 9))
+                        Text(engine.state.paused ? "Resume All" : "Pause All")
                     }
-                    .buttonStyle(PillStyle())
-                    .disabled(engine.storageFailure || (!engine.state.paused && engine.subscriptions.isEmpty))
-                    .help("Pause kickoffs and continue checking usage for enabled subscriptions.")
                 }
+                .buttonStyle(PillStyle())
+                .disabled(engine.storageFailure || (!engine.state.paused && engine.subscriptions.isEmpty))
+                .help("Pause kickoffs and continue checking usage for enabled subscriptions.")
             }
-            .padding(.horizontal, 16).frame(minHeight: 58)
+        }
+        .font(.system(size: 11.5))
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .frame(minHeight: engine.isUsageOnly ? 30 : 36)
+    }
+
+    @ViewBuilder private var header: some View {
+        if page == .home {
+            SubscriptionTabs(selection: $detailSource)
         } else {
             ZStack {
                 Text(page.rawValue).font(.system(size: 15, weight: .semibold))
@@ -173,6 +186,8 @@ struct KickerPopover: View {
                             Image(systemName: "chevron.left").font(.system(size: 11, weight: .semibold))
                             Text("Back")
                         }
+                        .frame(minHeight: 30)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).keyboardShortcut(.cancelAction)
                     Spacer()
@@ -233,7 +248,7 @@ struct KickerPopover: View {
     }
 
     private var footer: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             if page == .settings {
                 if model.demo {
                     Button("Reset Demo Data") { model.select(.normal) }.buttonStyle(PillStyle())
@@ -281,7 +296,7 @@ struct KickerPopover: View {
         .buttonStyle(.plain)
         .font(.system(size: 12.5))
         .padding(.horizontal, 16)
-        .frame(minHeight: page == .settings ? 48 : 43)
+        .frame(minHeight: page == .settings ? 48 : page == .home ? 37 : 43)
     }
 
     private var busy: Bool { refreshing || !engine.checks.isEmpty || engine.storageFailure }

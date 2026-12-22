@@ -2,8 +2,13 @@
 
 ## App lifecycle
 
-`WindowKickerApp` owns a menu-bar scene. Subscriptions, Kickoff Preview,
-Activity and Settings are pages inside the same SwiftUI popover.
+`WindowKickerApp` owns a menu-bar scene. `SubscriptionTabs` selects
+Overview or one provider inside `KickerPopover`. The selection is local
+to the view. The review window and menu share the same engine, with
+independent tabs. Switching tabs never polls or changes a provider.
+Kickoff Preview, Activity and Settings use a separate page stack so Back
+returns to the selected tab. Switching off a subscription leaves its tab
+available while clearing both the quota readings and any disclosure.
 `AppDelegate` starts the engine independently of the popover. Sleep cancels
 work and clears pending grace periods. Wake and wall-clock changes request
 new readings. Choosing Quit cancels the alarm and outstanding children.
@@ -104,7 +109,7 @@ deadline, whichever comes first. Pause All allows usage checks to continue.
   plugins, shell tools and subagents. No API key overrides are inherited.
 - **Antigravity** reads login status on both sides of `agy usage --json` and
   `agy models`. Pair `gemini-5h` with `gemini-weekly`, and `3p-5h` with
-  `3p-weekly`. The other-model quota appears under Gemini. Only Gemini
+  `3p-weekly`. The additional quota is in the Antigravity tab. Only Gemini
   can receive a kickoff. Older secondary bindings are retired on load,
   with their history preserved. The [headless prompt](https://antigravity.google/docs/cli/headless/)
   requires a supported model, strict tool permissions and JSON success.

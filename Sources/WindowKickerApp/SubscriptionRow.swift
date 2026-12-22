@@ -19,6 +19,7 @@ struct SubscriptionRow: View {
             let usage = UsageDetails(engine.rows[id])
             VStack(alignment: .leading, spacing: detailed ? 12 : 9) {
                 header(status, usage: usage, now: now)
+                if detailed { Divider() }
                 if !preview && status.on && !engine.connecting.contains(source) {
                     if detailed {
                         meters(usage, provider: id, now: now)
@@ -31,9 +32,17 @@ struct SubscriptionRow: View {
                     }
                 }
                 if let text = message(for: status, usage: usage, now: now) {
-                    action(status, text: text)
+                    VStack(alignment: .leading, spacing: 3) {
+                        action(status, text: text)
+                        if detailed, case .waiting = engine.rows[id]?.decision,
+                           let history = status.detail {
+                            Text(history).font(.callout).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                 }
-                if detailed && source == .antigravity && status.on && !usage.allowances.isEmpty {
+                if detailed && source == .antigravity && status.on && engine.rows[.partners] != nil {
+                    Divider()
                     otherModels(now: now)
                 }
             }
@@ -43,14 +52,14 @@ struct SubscriptionRow: View {
 
     private func header(_ status: SubscriptionStatus, usage: UsageDetails, now: Date) -> some View {
         HStack(spacing: 10) {
-            let canExpand = !preview && status.on && !usage.allowances.isEmpty
+            let opensTab = !preview && !detailed
             let heading = HStack(spacing: 9) {
-                SubscriptionMark(source: source).frame(width: 18, height: 18)
-                VStack(alignment: .leading, spacing: 2) {
+                if !detailed { SubscriptionMark(source: source).frame(width: 18, height: 18) }
+                VStack(alignment: .leading, spacing: detailed ? 4 : 2) {
                     HStack(spacing: 5) {
                         Text(source.title).font(.system(size: 14, weight: .semibold))
-                        if canExpand {
-                            Image(systemName: detailed ? "chevron.down" : "chevron.right")
+                        if opensTab {
+                            Image(systemName: "chevron.right")
                                 .font(.system(size: 9, weight: .bold))
                                 .foregroundStyle(.secondary).accessibilityHidden(true)
                         }
@@ -60,22 +69,23 @@ struct SubscriptionRow: View {
                             Text("Updating…").font(.callout).foregroundStyle(.secondary)
                         } else if let date = usage.updatedAt {
                             Text(Presentation.updated(date, now: now)).font(.callout).foregroundStyle(.secondary)
+                        } else if detailed, let date = engine.rows[id]?.checkedAt {
+                            Text("Checked " + Presentation.ago(date, now: now)).font(.callout).foregroundStyle(.secondary)
                         }
                     }
                 }
                 Spacer(minLength: 0)
             }
-            if canExpand {
-                Button { detailSource = detailed ? nil : source } label: {
+            if opensTab {
+                Button { detailSource = source } label: {
                     heading.contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(detailed ? "Hide reset times and usage pace" : "Show reset times and usage pace")
+                .help("Open the \(source.title) tab")
                 .accessibilityLabel(source.title + " details")
-                .accessibilityValue((detailed ? "Expanded, " : "Collapsed, ") +
-                                    Presentation.updated(usage.updatedAt, now: now))
+                .accessibilityValue(usage.updatedAt.map { Presentation.updated($0, now: now) } ?? status.headline)
             } else {
-                heading
+                heading.accessibilityAddTraits(.isHeader)
             }
             if !preview {
                 Toggle(source.title, isOn: Binding(
@@ -121,8 +131,6 @@ struct SubscriptionRow: View {
         }
         if engine.rows[id]?.sending == true { return status.headline }
         switch engine.rows[id]?.decision {
-        case .waiting where detailed:
-            return [status.headline, status.detail].compactMap { $0 }.joined(separator: "\n")
         case .waiting, .cooldown, .ready: return status.headline
         case .awaitingConfirmation: return status.preview
         default:
@@ -157,10 +165,11 @@ struct SubscriptionRow: View {
         return VStack(alignment: .leading, spacing: 12) {
             Button { expanded.toggle() } label: {
                 HStack(spacing: 6) {
-                    Text("Claude & GPT").fontWeight(.medium)
+                    Text("Claude & GPT").fontWeight(.semibold)
                     Spacer(minLength: 5)
                     if !expanded, let allowance = other.allowances.first {
-                        Text(Presentation.remaining(allowance.window.remaining)).foregroundStyle(.secondary)
+                        Text(allowance.label + " · " + Presentation.remaining(allowance.window.remaining))
+                            .monospacedDigit().foregroundStyle(.secondary)
                     }
                     Image(systemName: expanded ? "chevron.up" : "chevron.right")
                         .font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
@@ -188,6 +197,7 @@ struct SubscriptionRow: View {
 /// The same small vector marks as the approved mockup, drawn at display scale.
 struct SubscriptionMark: View {
     let source: ProviderSource
+    var tint: Color? = nil
     @Environment(\.colorScheme) private var appearance
 
     var body: some View {
@@ -198,7 +208,8 @@ struct SubscriptionMark: View {
             switch source {
             case .codex:
                 let tile = CGRect(x: 0.5, y: 0.5, width: 15, height: 15)
-                context.fill(Path(roundedRect: tile, cornerRadius: 4), with: .color(.primary))
+                context.fill(Path(roundedRect: tile, cornerRadius: 4), with: .color(tint ?? .primary))
+                if tint != nil { context.blendMode = .destinationOut }
                 path.move(to: CGPoint(x: 4.7, y: 5.2))
                 path.addLine(to: CGPoint(x: 7.5, y: 8))
                 path.addLine(to: CGPoint(x: 4.7, y: 10.8))
@@ -215,8 +226,9 @@ struct SubscriptionMark: View {
                 let colors = Gradient(colors: [Color(red: 0.26, green: 0.52, blue: 0.96),
                     Color(red: 0.20, green: 0.66, blue: 0.33), Color(red: 0.98, green: 0.74, blue: 0.02),
                     Color(red: 0.92, green: 0.26, blue: 0.21)])
-                context.stroke(path, with: .linearGradient(colors, startPoint: CGPoint(x: 3, y: 8),
-                               endPoint: CGPoint(x: 13, y: 8)), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                let shading = tint.map { GraphicsContext.Shading.color($0) }
+                    ?? .linearGradient(colors, startPoint: CGPoint(x: 3, y: 8), endPoint: CGPoint(x: 13, y: 8))
+                context.stroke(path, with: shading, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
             case .claude:
                 for i in 0..<12 {
                     let angle = Double(i) * .pi / 6
@@ -224,7 +236,7 @@ struct SubscriptionMark: View {
                     path.move(to: middle)
                     path.addLine(to: CGPoint(x: 8 + length * cos(angle), y: 8 + length * sin(angle)))
                 }
-                context.stroke(path, with: .color(Color(red: 0.85, green: 0.47, blue: 0.34)),
+                context.stroke(path, with: .color(tint ?? Color(red: 0.85, green: 0.47, blue: 0.34)),
                                style: StrokeStyle(lineWidth: 1.75, lineCap: .round))
             }
         }
