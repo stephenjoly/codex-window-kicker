@@ -15,7 +15,13 @@ alongside the native scheduler for the same account.
 - Quota windows are identified by their durations or IDs. Weekly-only Codex
   is a normal state. Antigravity has separate Gemini and third-party buckets.
   Claude has no execution path. Its optional monitor uses CodexBar web only.
-- The preview uses DemoGateway and MemoryStore. Offline tests use fixture
+- `preview/window-kicker.html` is a standalone design preview. Keep its
+  styles, icons and simulated data in the file so it works offline.
+  It opens with sample Codex and Gemini kickoffs enabled, keeps Antigravity
+  Claude/GPT read-only and simulates Open at Login. Native automation still
+  starts off. The native app requires an available GPT model before it can
+  enable kickoffs for the Antigravity Claude/GPT group.
+- The native demo uses DemoGateway and MemoryStore. Offline tests use fixture
   transports and temporary state. Run `./scripts/test.zsh` on macOS.
 - Never persist raw CLI responses, email addresses or authentication data.
 - The local build and packaging checks are in `scripts/build-app.zsh` and

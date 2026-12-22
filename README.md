@@ -8,7 +8,23 @@ the next reset in local time, a countdown and the last successful kickoff.
 **Automatic kickoffs start off.** Enable each supported provider separately.
 A kickoff sends a short prompt and consumes a small amount of quota.
 
-## Try it without an account
+## Preview the interface in a browser
+
+Download [window-kicker.html](preview/window-kicker.html) and open it in a
+browser. You can share that file on its own. The interactive mock-up uses
+sample data and works offline. It leaves your accounts, login items and
+installed app untouched.
+
+1. Use the lightning bolt in the menu bar to close and reopen the popover.
+   The half-filled circle switches between light and dark appearance.
+2. Choose **Sample data → Skip to Next Change**. When Gemini shows
+   **Prompt accepted**, skip again to see **Window confirmed**.
+3. Open **Activity** to see both events. Close it with the red button or
+   Escape, then open **Settings** from the gear to change the grace period.
+4. Use **Sample data → Reset Demo Data** to start over. After **Quit**, click
+   the Window Kicker icon on the simulated desktop to reopen the demo.
+
+## Try the native demo without an account
 
 Build with the Swift 6 toolchain from Xcode or Command Line Tools on a Mac.
 
