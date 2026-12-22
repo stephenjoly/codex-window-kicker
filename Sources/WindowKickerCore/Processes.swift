@@ -81,13 +81,13 @@ public struct LocalCLI: CLIExecuting {
         let argv = ([tool.path] + request.arguments).map { strdup($0) }
         let envp = environment.sorted(by: { $0.key < $1.key }).map { strdup($0.key + "=" + $0.value) }
         defer { for pointer in argv + envp { free(pointer) } }
-        var pid: pid_t = 0
-        let spawned = (argv + [nil]).withUnsafeBufferPointer { args in
-            (envp + [nil]).withUnsafeBufferPointer { env in
-                posix_spawn(&pid, tool.path, &actions, &attributes, args.baseAddress!, env.baseAddress!)
+        let pid = try cancellation.launch { pid in
+            (argv + [nil]).withUnsafeBufferPointer { args in
+                (envp + [nil]).withUnsafeBufferPointer { env in
+                    posix_spawn(&pid, tool.path, &actions, &attributes, args.baseAddress!, env.baseAddress!)
+                }
             }
         }
-        guard spawned == 0 else { throw ProviderIssue.unavailable }
         func closeFD(_ fd: Int32) {
             if let index = descriptors.firstIndex(of: fd) { Darwin.close(fd); descriptors[index] = -1 }
         }
@@ -97,7 +97,7 @@ public struct LocalCLI: CLIExecuting {
         var reaped = false
         // SIGKILL reaches descendants even if the original process exited with pipes inherited.
         defer {
-            _ = kill(-pid, SIGKILL)
+            cancellation.endGroup()
             if !reaped { var status: Int32 = 0; while waitpid(pid, &status, 0) < 0 && errno == EINTR {} }
         }
         let started = DispatchTime.now().uptimeNanoseconds
@@ -156,7 +156,7 @@ public struct LocalCLI: CLIExecuting {
             }
             if !reaped {
                 let result = waitpid(pid, &status, WNOHANG)
-                if result == pid { reaped = true; _ = kill(-pid, SIGKILL) }
+                if result == pid { reaped = true; cancellation.endGroup() }
                 else if result < 0 && errno != EINTR { throw ProviderIssue.unavailable }
             }
             if reaped && !stdoutOpen && !stderrOpen { break }
@@ -179,6 +179,34 @@ public struct LocalCLI: CLIExecuting {
 private final class ProcessCancellation: @unchecked Sendable {
     private let lock = NSLock()
     private var cancelled = false
+    private var group: pid_t?
     var isCancelled: Bool { lock.lock(); defer { lock.unlock() }; return cancelled }
-    func cancel() { lock.lock(); cancelled = true; lock.unlock() }
+
+    func launch(_ spawn: (inout pid_t) -> Int32) throws -> pid_t {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !cancelled else { throw ProviderIssue.cancelled }
+        var child: pid_t = 0
+        guard spawn(&child) == 0, child > 0 else { throw ProviderIssue.unavailable }
+        group = child
+        return child
+    }
+
+    func cancel() {
+        lock.lock()
+        cancelled = true
+        stopGroup()
+        lock.unlock()
+    }
+
+    func endGroup() {
+        lock.lock()
+        stopGroup()
+        lock.unlock()
+    }
+
+    private func stopGroup() {
+        if let group { _ = kill(-group, SIGKILL) }
+        group = nil
+    }
 }

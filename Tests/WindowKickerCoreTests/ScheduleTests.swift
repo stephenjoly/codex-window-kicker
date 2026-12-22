@@ -87,4 +87,15 @@ struct ScheduleTests {
         _ = bound.evaluate(reading(), now: epoch, graceMinutes: 0)
         #expect(bound.evaluate(reading(account: "different"), now: epoch, graceMinutes: 0) == .blocked)
     }
+
+    @Test func nextDayActivityDoesNotConfirmYesterday() {
+        var schedule = KickSchedule()
+        _ = schedule.evaluate(reading(), now: epoch, graceMinutes: 0)
+        schedule.beginAttempt(at: epoch)
+        schedule.finishAttempt(at: epoch, issue: .unconfirmed)
+        let nextDay = reading(86400, remaining: 0.45)
+        #expect(schedule.evaluate(nextDay, now: nextDay.observedAt, graceMinutes: 0) == .active)
+        #expect(schedule.lastConfirmedAt == nil)
+        #expect(schedule.lastKickoffAt == nil)
+    }
 }

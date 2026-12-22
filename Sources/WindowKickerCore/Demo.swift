@@ -2,6 +2,7 @@ import Foundation
 
 public enum DemoScenario: String, CaseIterable, Sendable {
     case normal = "In use"
+    case fresh = "First launch"
     case idle = "Unused window"
     case limits = "Usage limits"
     case failure = "Connection errors"
@@ -21,6 +22,7 @@ public actor DemoGateway: QuotaGateway {
 
     public nonisolated static func initialState(_ scenario: DemoScenario, now: Date) -> SavedState {
         var state = SavedState()
+        if scenario == .fresh { return state }
         state.monitorClaude = true
         state.bindings = [.codex: "demo-codex", .gemini: "demo-antigravity"]
         if scenario != .idle {

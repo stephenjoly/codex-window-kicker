@@ -210,19 +210,82 @@ struct EngineTests {
 
     @Test func weeklyOnlyAndDisabledMonitoring() async throws {
         let f = Fixture()
-        f.eligible = false
         let e = try f.engine()
         await e.check(.scheduled)
         #expect(f.readCount == 2)
         e.setEnabled(true, for: .codex)
+        f.eligible = false
         e.setClaudeMonitoring(true)
         await e.check(.scheduled)
+        #expect(!e.canEnable(.codex))
         #expect(e.rows[.codex]?.decision == .weeklyOnly)
         #expect(e.health == .running)
         #expect(f.readCount == 5)
         e.setClaudeMonitoring(false)
         #expect(e.rows[.claude] == nil)
         #expect(f.sent.isEmpty)
+    }
+
+    @Test func manualObservationCanInvalidateButNeverAccumulateGrace() async throws {
+        let f = Fixture(), store = MemoryStore()
+        let e = try f.engine(store: store)
+        await e.check(.refresh)
+        e.setEnabled(true, for: .gemini)
+        e.setGraceMinutes(5)
+        await e.check(.scheduled)
+        let saved = store.state[.gemini, f.account]
+        f.advance(240)
+        f.remaining = 0.98
+        await e.check(.dryCheck)
+        #expect(e.dryReport[.gemini] == "Window active")
+        #expect(saved == store.state[.gemini, f.account])
+        f.advance(60)
+        f.remaining = 1
+        await e.check(.scheduled)
+        #expect(f.sent.isEmpty)
+        #expect(e.rows[.gemini]?.decision == .waiting(until: f.now.addingTimeInterval(300)))
+    }
+
+    @Test func automaticClockStartsChecksAndQuitStopsThem() async throws {
+        let f = Fixture()
+        let engine = try f.engine(automatic: true)
+        for _ in 0..<200 where engine.rows[.gemini] == nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(engine.rows[.codex]?.reading != nil)
+        #expect(engine.rows[.gemini]?.reading != nil)
+        engine.setGraceMinutes(0)
+        engine.setEnabled(true, for: .gemini)
+        for _ in 0..<200 where f.sent.isEmpty {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(f.sent == [.gemini])
+        await engine.stopAndWait()
+        let count = f.readCount
+        engine.wake()
+        await engine.check(.scheduled)
+        #expect(!engine.running)
+        #expect(engine.nextChecks.isEmpty)
+        #expect(f.readCount == count)
+    }
+
+    @Test func demoAndFirstLaunchHaveSeparateInMemoryState() async throws {
+        let date = Date()
+        let fresh = DemoGateway.initialState(.fresh, now: date)
+        #expect(fresh.bindings.isEmpty && !fresh.monitorClaude)
+        let state = DemoGateway.initialState(.idle, now: date)
+        let engine = try WindowEngine(gateway: DemoGateway(.idle, start: date),
+                                      store: MemoryStore(state), automatic: false)
+        engine.start()
+        engine.setGraceMinutes(0)
+        await engine.check(.scheduled)
+        #expect(engine.schedule(for: .gemini)?.lastKickoffAt != nil)
+        #expect(engine.schedule(for: .gemini)?.lastConfirmedAt == nil)
+        await engine.check(.scheduled)
+        #expect(engine.schedule(for: .gemini)?.lastConfirmedAt != nil)
+        #expect(!engine.isEnabled(.claude))
+        #expect(!engine.canEnable(.partners))
+        engine.stop()
     }
 
     @Test func diskStoreLockAndCorruption() throws {

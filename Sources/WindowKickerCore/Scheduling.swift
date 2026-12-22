@@ -61,7 +61,7 @@ public struct KickSchedule: Codable, Sendable, Equatable {
               (0...300).contains(now.timeIntervalSince(reading.observedAt)),
               reading.issue == nil, reading.provider != .claude,
               let identity = reading.accountID, !identity.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              validModel(reading.model, provider: reading.provider),
+              let model = reading.model, reading.provider.allows(model: model),
               valid(reading.session), valid(reading.weekly), let weekly = reading.weekly else {
             interrupt()
             return .blocked
@@ -83,6 +83,7 @@ public struct KickSchedule: Codable, Sendable, Equatable {
             active = session.remaining < 1 || reset != nil
         }
         if unresolved, let attempt = lastAttemptAt, reading.observedAt > attempt,
+           reading.observedAt < attempt.addingTimeInterval(5 * 3600),
            active, session.remaining > 0 {
             lastConfirmedAt = reading.observedAt
             unresolved = false
@@ -119,17 +120,4 @@ public struct KickSchedule: Codable, Sendable, Equatable {
             && (window.resetsAt?.timeIntervalSinceReferenceDate.isFinite ?? true)
     }
 
-    private func validModel(_ model: String?, provider: ProviderID) -> Bool {
-        guard let model else { return false }
-        switch provider {
-        case .codex: return model == "gpt-6-luna"
-        case .gemini: return model == "gemini-4-hydrogen-low"
-        case .partners:
-            // The gateway establishes availability; only accept a safe GPT slug here.
-            return model.hasPrefix("gpt-") && model.count > 4 && model.utf8.allSatisfy {
-                (97...122).contains($0) || (48...57).contains($0) || $0 == 45 || $0 == 46
-            }
-        case .claude: return false
-        }
-    }
 }

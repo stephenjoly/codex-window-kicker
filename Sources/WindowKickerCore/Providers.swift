@@ -23,7 +23,7 @@ public struct LiveGateway: QuotaGateway {
     }
     private static func isAuthFailure(_ data: Data) -> Bool {
         let text = String(decoding: data.prefix(8192), as: UTF8.self).lowercased()
-        return ["unauthorized", "401", "sign in", "not logged in", "login required",
+        return ["unauthorized", "401", "sign in", "not logged in", "not signed in", "login required",
                 "authentication required", "token expired", "expired token", "invalid_grant"].contains(where: text.contains)
     }
     public func read(_ source: ProviderSource) async -> [ProviderReading] {
@@ -61,7 +61,7 @@ public struct LiveGateway: QuotaGateway {
         guard reading.provider != .claude else { throw ProviderIssue.unsupportedModel }
         if let issue = reading.issue { throw issue }
         guard let identity = reading.accountID else { throw ProviderIssue.identity }
-        guard let model = reading.model, Self.allowed(model, for: reading.provider) else { throw ProviderIssue.unsupportedModel }
+        guard let model = reading.model, reading.provider.allows(model: model) else { throw ProviderIssue.unsupportedModel }
         let fresh = await read(reading.provider.source)
         guard let current = fresh.first(where: { $0.provider == reading.provider }) else { throw ProviderIssue.invalidUsage }
         if let issue = current.issue { throw issue }
@@ -127,29 +127,26 @@ public struct LiveGateway: QuotaGateway {
         guard (0...1).contains(value) else { throw ProviderIssue.invalidUsage }
         return QuotaWindow(remaining: value, resetsAt: reset)
     }
-    static func allowed(_ model: String, for provider: ProviderID) -> Bool {
-        switch provider {
-        case .codex: model == "gpt-6-luna"
-        case .gemini: model == "gemini-4-hydrogen-low"
-        case .partners: model.range(of: #"^gpt-[0-9]+(?:\.[0-9]+)?(?:-[a-z0-9]+)*$"#, options: .regularExpression) != nil
-        case .claude: false
-        }
-    }
     static func codex(_ data: Data, at now: Date) throws -> ProviderReading {
         guard let text = String(data: data, encoding: .utf8) else { throw ProviderIssue.invalidUsage }
         var replies: [Int: [String: Any]] = [:]
         for line in text.split(separator: "\n") {
             let item = try object(Data(line.utf8))
-            guard item["method"] == nil, let id = item["id"] as? Int else { continue }
+            guard item["method"] == nil else { continue }
+            let rawID = try number(item["id"])
+            guard let id = Int(exactly: rawID) else { throw ProviderIssue.invalidUsage }
             if item["error"] != nil && isAuthFailure(Data(line.utf8)) { throw ProviderIssue.signIn }
             guard replies[id] == nil, item["error"] == nil, let result = item["result"] as? [String: Any] else { throw ProviderIssue.invalidUsage }
             replies[id] = result
         }
         guard replies[1] != nil, let account = replies[2]?["account"] as? [String: Any], account["type"] as? String == "chatgpt",
-              let email = account["email"] as? String, !email.isEmpty else { throw ProviderIssue.signIn }
+              let email = account["email"] as? String,
+              !email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ProviderIssue.signIn }
         guard let limits = replies[3] else { throw ProviderIssue.invalidUsage }
         let quota: [String: Any]?
-        if let byID = limits["rateLimitsByLimitId"] as? [String: [String: Any]] { quota = byID["codex"] }
+        if let raw = limits["rateLimitsByLimitId"], !(raw is NSNull) {
+            quota = (raw as? [String: Any])?["codex"] as? [String: Any]
+        }
         else { quota = limits["rateLimits"] as? [String: Any] }
         guard let quota, (quota["limitId"] as? String ?? "codex") == "codex" else { throw ProviderIssue.invalidUsage }
         var session: QuotaWindow?, weekly: QuotaWindow?
@@ -166,8 +163,8 @@ public struct LiveGateway: QuotaGateway {
             else { throw ProviderIssue.invalidUsage }
         }
         guard session != nil || weekly != nil else { throw ProviderIssue.invalidUsage }
-        guard let models = replies[4]?["data"] as? [[String: Any]], replies[4]?["nextCursor"] == nil || replies[4]?["nextCursor"] is NSNull else { throw ProviderIssue.unsupportedModel }
-        let available = models.contains { $0["model"] as? String == "gpt-6-luna" && $0["hidden"] as? Bool != true }
+        let models = replies[4]?["data"] as? [[String: Any]]
+        let available = models?.contains { $0["model"] as? String == "gpt-6-luna" && $0["hidden"] as? Bool != true } == true
         let allowed = limits["ordinaryUsageAllowed"] as? Bool != false && (quota["rateLimitReachedType"] as? String) == nil
         let identity = email + "/" + (limits["accountId"] as? String ?? "")
         let issue: ProviderIssue? = !available ? .unsupportedModel : (allowed || session?.remaining == 0 || weekly?.remaining == 0 ? nil : .unavailable)
@@ -201,17 +198,22 @@ public struct LiveGateway: QuotaGateway {
         let tokens = text.split(whereSeparator: \.isNewline).compactMap { line in
             line.split(whereSeparator: \.isWhitespace).first.map(String.init)
         }
-        return try [ProviderID.gemini, .partners].map { provider in
+        return [ProviderID.gemini, .partners].map { provider in
             let prefix = provider == .gemini ? "gemini" : "3p"
-            guard let session = windows[prefix + "-5h"], let weekly = windows[prefix + "-weekly"] else { throw ProviderIssue.invalidUsage }
-            let model = tokens.filter { allowed($0, for: provider) }.sorted().first
+            // A subscription can omit a quota group. Never borrow another group's limits.
+            guard let session = windows[prefix + "-5h"], let weekly = windows[prefix + "-weekly"] else {
+                return ProviderReading(provider: provider, observedAt: now, issue: .invalidUsage)
+            }
+            let model = tokens.filter { provider.allows(model: $0) }.sorted().first
             return ProviderReading(provider: provider, observedAt: now, accountID: fingerprint(identity, source: .antigravity), session: session, weekly: weekly, model: model, issue: model == nil ? .unsupportedModel : nil)
         }
     }
     static func claude(_ data: Data, at now: Date) throws -> ProviderReading {
         guard let rows = try JSONSerialization.jsonObject(with: data) as? [[String: Any]], rows.count == 1,
-              rows[0]["provider"] as? String == "claude", let usage = rows[0]["usage"] as? [String: Any],
-              let email = usage["accountEmail"] as? String, !email.isEmpty else { throw ProviderIssue.identity }
+              rows[0]["provider"] as? String == "claude" else { throw ProviderIssue.invalidUsage }
+        guard let usage = rows[0]["usage"] as? [String: Any] else {
+            throw isAuthFailure(data) ? ProviderIssue.signIn : ProviderIssue.unavailable
+        }
         func window(_ key: String) throws -> QuotaWindow? {
             guard let raw = usage[key], !(raw is NSNull) else { return nil }
             guard let obj = raw as? [String: Any] else { throw ProviderIssue.invalidUsage }
@@ -219,6 +221,7 @@ public struct LiveGateway: QuotaGateway {
         }
         let session = try window("primary"), weekly = try window("secondary")
         guard session != nil || weekly != nil else { throw ProviderIssue.invalidUsage }
-        return ProviderReading(provider: .claude, observedAt: now, accountID: fingerprint(email, source: .claude), session: session, weekly: weekly)
+        // The web source may omit the user's email. This provider is always read-only.
+        return ProviderReading(provider: .claude, observedAt: now, session: session, weekly: weekly)
     }
 }

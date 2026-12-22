@@ -55,6 +55,9 @@ public final class WindowEngine {
     @ObservationIgnored private var alarm: Task<Void, Never>?
     @ObservationIgnored private var jobs: [ProviderSource: Task<Void, Never>] = [:]
     @ObservationIgnored private var requestIDs: [ProviderSource: UUID] = [:]
+    // Manual observations can disprove continuous inactivity. They never
+    // start or extend qualification, and Dry Check never writes history.
+    @ObservationIgnored private var interrupted: Set<ProviderID> = []
 
     public init(gateway: any QuotaGateway, store: any StateStoring,
                 automatic: Bool = true, clock: @escaping @MainActor () -> Date = Date.init,
@@ -85,7 +88,9 @@ public final class WindowEngine {
     public func canEnable(_ id: ProviderID) -> Bool {
         guard id != .claude, !storageFailure, !legacyConflict,
               let row = rows[id], let reading = row.reading, row.issue == nil, !row.isStale,
-              reading.model != nil, let account = reading.accountID, !account.isEmpty,
+              reading.session != nil, reading.weekly != nil,
+              let model = reading.model, id.allows(model: model),
+              let account = reading.accountID, !account.isEmpty,
               (0...300).contains(clock().timeIntervalSince(reading.observedAt)) else { return false }
         return true
     }
@@ -191,7 +196,13 @@ public final class WindowEngine {
         legacyConflict = legacyCheck()
         if mode == .dryCheck { dryReport.removeAll() }
         var started: [Task<Void, Never>] = []
-        for source in sources where requested?.contains(source) != false && jobs[source] == nil {
+        for source in sources where requested?.contains(source) != false {
+            if jobs[source] != nil {
+                if mode == .dryCheck {
+                    for id in source.providers { dryReport[id] = "Another check is in progress. Try again shortly." }
+                }
+                continue
+            }
             let request = UUID()
             requestIDs[source] = request
             checks[source] = mode
@@ -282,6 +293,7 @@ public final class WindowEngine {
             let bound = state.bindings[id]
             let account = bound ?? reading.accountID
             var schedule = account.map { state[id, $0] } ?? KickSchedule()
+            if interrupted.contains(id) { schedule.interrupt() }
             let previousConfirmation = schedule.lastConfirmedAt
             var decision: KickDecision = .blocked
             if row.issue == nil {
@@ -291,7 +303,16 @@ public final class WindowEngine {
                 dryReport[id] = Self.describe(decision, row: row, provider: id)
             }
             let eligible = bound != nil && !state.paused && !legacyConflict && id != .claude
+            if mode != .scheduled, bound != nil {
+                switch decision {
+                case .waiting, .ready: break
+                default:
+                    interrupted.insert(id)
+                    row.decision = eligible ? decision : nil
+                }
+            }
             if mode == .scheduled {
+                interrupted.remove(id)
                 row.decision = eligible ? decision : nil
                 if let bound {
                     if !eligible { schedule.interrupt() }
@@ -348,8 +369,9 @@ public final class WindowEngine {
     }
 
     private static func describe(_ decision: KickDecision, row: ProviderStatus, provider: ProviderID) -> String {
-        if provider == .claude || row.issue == .unsupportedModel { return "Monitoring only" }
+        if row.issue == .unsupportedModel && provider == .partners { return "Monitoring only" }
         if let issue = row.issue { return issue.summary }
+        if provider == .claude { return "Monitoring only" }
         switch decision {
         case .blocked: return "No verified window"
         case .active: return "Window active"

@@ -150,4 +150,47 @@ struct ProviderTests {
         #expect(reading.model == nil)
         #expect(reading.session?.remaining == 0.88)
     }
+
+    @Test func webMonitoringNeverFallsBackToAnotherTool() async throws {
+        let raw = #"[{"provider":"claude","usage":{"primary":{"usedPercent":12}}}]"#
+        let transport = FixtureCLI([raw, #"[{"provider":"claude","error":{"message":"sign in required"}}]"#])
+        let gateway = LiveGateway(paths: [.claude: URL(fileURLWithPath: "/synthetic/codexbar")], runner: transport)
+        let reading = try #require(await gateway.read(.claude).first)
+        #expect(reading.session?.remaining == 0.88)
+        #expect(reading.accountID == nil)
+        #expect(await gateway.read(.claude).first?.issue == .signIn)
+        let requests = await transport.captured()
+        #expect(requests.count == 2)
+        #expect(requests.allSatisfy {
+            $0.executable.lastPathComponent == "codexbar" &&
+                $0.arguments == ["usage", "--provider", "claude", "--source", "web", "--format", "json", "--json-only"]
+        })
+    }
+
+    @Test func missingQuotaGroupKeepsSiblingIndependent() throws {
+        for (group, missing) in [("3p-weekly", 1), ("gemini-5h", 0)] {
+            let usage = Self.usage.replacingOccurrences(of: group, with: "unknown")
+            let rows = try LiveGateway.antigravity(Data(usage.utf8), models: Data(Self.models.utf8),
+                                                   identity: "fixture@example.invalid", at: now)
+            #expect(rows[missing].issue == .invalidUsage)
+            #expect(rows[missing].model == nil)
+            #expect(rows[1 - missing].issue == nil)
+            #expect(rows[1 - missing].weekly != nil)
+        }
+    }
+
+    @Test func malformedLimitMapAndDuplicateBucketsAreRejected() {
+        let malformed = Self.codex().replacingOccurrences(of: "\"rateLimits\":", with: "\"rateLimitsByLimitId\":[],\"rateLimits\":")
+        #expect(throws: ProviderIssue.invalidUsage) { try LiveGateway.codex(Data(malformed.utf8), at: now) }
+        let duplicate = Self.usage.replacingOccurrences(of: "3p-weekly", with: "gemini-weekly")
+        #expect(throws: ProviderIssue.invalidUsage) {
+            try LiveGateway.antigravity(Data(duplicate.utf8), models: Data(Self.models.utf8),
+                                        identity: "fixture@example.invalid", at: now)
+        }
+    }
+
+    @Test(arguments: ["claude-4", "gpt-6-claude", "gpt-fixture", "gpt-6\n", "gpt-6 --unsafe"])
+    func invalidPartnerSlugsAreRejected(_ model: String) {
+        #expect(!ProviderID.partners.allows(model: model))
+    }
 }

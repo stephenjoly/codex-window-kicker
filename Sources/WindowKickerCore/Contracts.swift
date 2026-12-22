@@ -10,6 +10,18 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
         case .claude: .claude
         }
     }
+
+    /// A model must also appear in the corresponding CLI's current list.
+    func allows(model: String) -> Bool {
+        switch self {
+        case .codex: model == "gpt-6-luna"
+        case .gemini: model == "gemini-4-hydrogen-low"
+        case .partners:
+            !model.contains("claude") &&
+                model.range(of: #"^gpt-[0-9]+(?:\.[0-9]+)?(?:-[a-z0-9]+)*\z"#, options: .regularExpression) != nil
+        case .claude: false
+        }
+    }
 }
 
 public enum ProviderSource: String, CaseIterable, Codable, Sendable {
