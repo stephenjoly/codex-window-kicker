@@ -20,7 +20,7 @@ private final class Fixture: QuotaGateway {
     var cancelled = false
     var eligible = true
     var attemptError: ProviderIssue?
-    var legacy = false
+    var legacy: Set<ProviderSource> = []
 
     func read(_ source: ProviderSource) async -> [ProviderReading] {
         readCount += 1
@@ -175,16 +175,112 @@ struct EngineTests {
         e.setEnabled(true, for: .gemini)
         await e.check(.scheduled)
         e.setGraceMinutes(0)
-        f.legacy = true
+        f.legacy = [.antigravity]
         await e.check(.scheduled)
-        #expect(e.legacyConflict)
+        #expect(e.legacySources.contains(.antigravity))
         #expect(f.sent.isEmpty)
-        f.legacy = false
+        f.legacy = []
         store.failWrites = true
         await e.check(.scheduled, sources: [.antigravity])
         #expect(e.storageFailure)
         #expect(e.health == .warning)
         #expect(f.sent.isEmpty)
+    }
+
+    @Test func installedAgentsOnlyAffectTheirOwnSubscription() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        #expect(LegacyJobs.sources(in: folder).isEmpty)
+        for label in ["com.codex-window-kicker.agent", "com.stephenjoly.codex-window-kicker"] {
+            try Data().write(to: folder.appending(path: label + ".plist"))
+            #expect(LegacyJobs.sources(in: folder) == [.codex])
+        }
+        try Data().write(to: folder.appending(path: "com.claude-window-kicker.agent.plist"))
+        #expect(LegacyJobs.sources(in: folder) == [.codex, .claude])
+        try Data().write(to: folder.appending(path: "com.antigravity-window-kicker.agent.plist"))
+        #expect(LegacyJobs.sources(in: folder) == Set(ProviderSource.allCases))
+    }
+
+    @Test func realSchedulerWaitsForFixedGeminiResetThenStartsExactlyOnce() async throws {
+        let f = Fixture(), store = MemoryStore()
+        f.legacy = [.codex, .claude]
+        let engine = try f.engine(store: store)
+        engine.setEnabled(true, for: .codex)
+        engine.setEnabled(true, for: .gemini)
+        f.reset = f.now.addingTimeInterval(18000)
+        await engine.check(.scheduled)
+        #expect(engine.health == .running)
+        #expect(engine.monitorsOnly(.codex) && !engine.kickoffsEnabled(.codex))
+        #expect(engine.kickoffsEnabled(.antigravity) && !engine.isSubscribed(.claude))
+        #expect(store.state.bindings == [.gemini: f.account])
+        #expect(engine.rows[.gemini]?.decision == .active)
+        #expect(SubscriptionStatus(.antigravity, engine: engine, now: f.now).detail?.contains("Timer running") == true)
+        await engine.kickNow(.gemini)
+        f.advance(17990)
+        await engine.check(.scheduled)
+        #expect(engine.nextChecks[.antigravity] == f.now.addingTimeInterval(11))
+        f.advance(11)
+        await engine.check(.scheduled)
+        #expect(engine.rows[.gemini]?.decision == .blocked && f.sent.isEmpty)
+        f.reset = nil
+        f.advance(300)
+        await engine.check(.scheduled)
+        #expect(engine.canKickNow(.gemini) && !engine.canKickNow(.codex))
+        #expect(engine.rows[.gemini]?.decision == .waiting(until: f.now.addingTimeInterval(600)))
+        f.advance(300)
+        await engine.check(.scheduled)
+        #expect(f.sent.isEmpty)
+        f.advance(300)
+        await engine.check(.scheduled)
+        #expect(f.sent == [.gemini])
+        #expect(engine.schedule(for: .gemini)?.lastConfirmedAt == nil)
+        f.advance(15)
+        f.remaining = 0.999
+        f.reset = f.now.addingTimeInterval(17985)
+        await engine.check(.scheduled)
+        #expect(engine.schedule(for: .gemini)?.lastConfirmedAt == f.now)
+        #expect(f.sent == [.gemini] && !f.reads.contains(.claude))
+    }
+
+    @Test func aMonitoringSwitchCannotBecomeAnAutomaticSenderOnRelaunch() async throws {
+        for source in [ProviderSource.codex, .antigravity] {
+            let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let f = Fixture(), store = try StateStore(directory: folder)
+            f.legacy = [source]
+            let first = try f.engine(store: store)
+            first.setGraceMinutes(0)
+            first.setEnabled(true, for: source.primary)
+            await first.check(.scheduled)
+            #expect(first.monitorsOnly(source) && first.state.bindings.isEmpty && f.sent.isEmpty)
+            first.stop()
+            f.legacy = []
+            let next = try f.engine(store: store)
+            await next.check(.scheduled)
+            await next.kickNow(source.primary)
+            #expect(next.isSubscribed(source) && next.monitorsOnly(source))
+            #expect(!next.canEnable(source.primary) && next.state.history.isEmpty && f.sent.isEmpty)
+            next.setEnabled(false, for: source.primary)
+            next.setEnabled(true, for: source.primary)
+            await next.check(.scheduled)
+            #expect(f.sent == [source.primary])
+        }
+    }
+
+    @Test func weeklyOnlySwitchCannotApproveAFuturePlan() async throws {
+        let f = Fixture()
+        f.eligible = false
+        let engine = try f.engine()
+        engine.setGraceMinutes(0)
+        engine.setEnabled(true, for: .codex)
+        await engine.check(.scheduled)
+        #expect(engine.state.bindings.isEmpty && engine.monitorsOnly(.codex))
+        f.eligible = true
+        f.advance(300)
+        await engine.check(.scheduled)
+        #expect(f.sent.isEmpty && engine.schedule(for: .codex) == nil)
+        #expect(SubscriptionStatus(.codex, engine: engine, now: f.now).preview.contains("Monitoring only"))
     }
 
     @Test func uncertainOutcomeIsNotRetriedAfterRestart() async throws {
@@ -382,7 +478,7 @@ struct EngineTests {
             case "clock": f.advance(-1)
             case "stale": f.readingAge = 301
             case "pause": e.setPaused(true)
-            case "job": f.legacy = true
+            case "job": f.legacy = [.codex]
             case "sleep": e.sleep()
             case "off": e.setEnabled(false, for: .codex)
             case "past": f.advance(700)

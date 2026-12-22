@@ -75,8 +75,11 @@ final class StatusMenu: NSObject {
                        let issue = engine.rows[source.primary]?.issue {
                         message = source.title + " · " + issue.summary
                     }
-                } else if engine.isUsageOnly {
-                    message = health == .paused ? "All subscriptions off" : "Live usage · Kickoffs disabled"
+                } else if health == .running && engine.subscriptions.allSatisfy(engine.monitorsOnly) {
+                    return ("waveform.path.ecg", "Window Kicker · Monitoring only · Kickoffs off")
+                } else if health == .running && !engine.isDemo && engine.kickoffsEnabled(.antigravity)
+                            && !engine.kickoffsEnabled(.codex) {
+                    message = "Gemini kickoffs on"
                 }
             }
             return (health.symbol, "Window Kicker · " + message)

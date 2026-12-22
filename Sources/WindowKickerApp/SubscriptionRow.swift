@@ -93,8 +93,7 @@ struct SubscriptionRow: View {
                     set: { engine.setEnabled($0, for: id) }
                 ))
                 .toggleStyle(KickerSwitchStyle()).labelsHidden()
-                .disabled(engine.storageFailure || engine.sleeping ||
-                    (!status.on && engine.legacyConflict && source != .claude))
+                .disabled(engine.storageFailure || engine.sleeping)
                 .help(switchHelp)
             }
         }
@@ -103,6 +102,9 @@ struct SubscriptionRow: View {
     private var switchHelp: String {
         if engine.isUsageOnly { return "Turn live usage checks on or off. This session can’t send prompts." }
         if source == .claude && !engine.isDemo { return "Check web usage with CodexBar. No kickoffs." }
+        if engine.monitorsOnly(source) || engine.legacySources.contains(source) {
+            return "Turn usage checks on or off. No kickoffs for this subscription."
+        }
         return "Turn checks and kickoffs on or off for \(source.title)."
     }
 
@@ -130,6 +132,9 @@ struct SubscriptionRow: View {
             return nil
         }
         if engine.rows[id]?.sending == true { return status.headline }
+        if engine.legacySources.contains(source) && !engine.monitorsOnly(source) {
+            return "Kickoffs blocked by an older job for this subscription."
+        }
         switch engine.rows[id]?.decision {
         case .waiting, .cooldown, .ready: return status.headline
         case .awaitingConfirmation: return status.preview

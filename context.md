@@ -20,13 +20,19 @@ scheduler per subscription.
   preview and native demo start with three sample subscriptions on.
 - Each live sending subscription binds to a verified account fingerprint.
   Switching accounts requires an explicit off and on. Weekly-only Codex
-  never qualifies. Antigravity uses Gemini. Its separate Claude/GPT quota
-  appears under Antigravity → Claude & GPT in the native menu. The
-  browser mockup keeps this under the Gemini percentage.
+  never qualifies. A switch enabled with a matching legacy job or a
+  weekly-only Codex plan is persisted as a monitor without a sending
+  binding. Changing plans or removing the job cannot authorize prompts.
+  Legacy conflicts apply per subscription. Antigravity uses Gemini.
+  Its separate Claude/GPT quota appears under Antigravity → Claude & GPT
+  in the native menu. The browser mockup keeps this under the Gemini
+  percentage.
 - View Live Usage and `--usage-only` use an in-memory, read-only viewer.
   All three usage sources start on in that session. `--show-window`
-  opens the same popover on Overview. Neither the viewer nor the demo
-  can send real prompts. Never put account readings in demo screenshots.
+  opens the same popover on Overview in either mode. Set Up Kickoffs
+  restores the regular app's stopped, all-off engine when available.
+  Neither the viewer nor the demo can send real prompts. Never put
+  account readings in demo screenshots.
 - Show both session and weekly allowances when available. The line on
   each meter represents remaining time at even usage. A missing reset
   alone does not establish that a window is unused.

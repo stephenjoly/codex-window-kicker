@@ -27,6 +27,24 @@ struct ProviderTests {
     }
     static let usage = #"{"command":{"data":{"groups":[{"buckets":[{"id":"gemini-5h","window":"5h","remaining_fraction":1},{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.8},{"id":"3p-5h","window":"5h","remaining_fraction":1,"reset_time":"2027-01-15T12:30:00.123Z"},{"id":"3p-weekly","window":"weekly","remaining_fraction":0.9}]}]}}}"#
     static let models = "gemini-4-hydrogen-low\ngpt-6-luna\nclaude-do-not-use"
+    @MainActor @Test func legacyCodexMonitorUsesOnlyUsageProtocol() async throws {
+        let limits = Self.codex().split(separator: "\n").prefix(3).joined(separator: "\n")
+        let transport = FixtureCLI([limits])
+        let gateway = LiveGateway(paths: [.codex: URL(fileURLWithPath: "/synthetic/codex")], runner: transport)
+        let engine = try WindowEngine(gateway: gateway, store: MemoryStore(), automatic: false,
+                                      legacyCheck: { [.codex] })
+        engine.start()
+        engine.setGraceMinutes(0)
+        engine.setEnabled(true, for: .codex)
+        await engine.check(.scheduled)
+        let requests = await transport.captured()
+        #expect(requests.count == 1 && requests.first?.finalResponseID == 3)
+        #expect(engine.state.bindings.isEmpty && engine.state.history.isEmpty)
+        #expect(engine.rows[.codex]?.reading?.weekly?.remaining == 1)
+        #expect(engine.health == .running && engine.monitorsOnly(.codex))
+        engine.stop()
+    }
+
     @Test func usageOnlyDoesNotRequestModelCatalogues() async throws {
         let login = "Signed in as synthetic@example.invalid"
         let limits = Self.codex().split(separator: "\n").prefix(3).joined(separator: "\n")
@@ -98,6 +116,36 @@ struct ProviderTests {
         #expect(rows[0].session?.resetsAt == nil)
         #expect(rows[1].session?.resetsAt != nil)
         #expect(rows[1].model == "gpt-6-luna")
+    }
+    @Test func onlyFullAntigravityBucketsAcceptTheExactUnixEpochSentinel() throws {
+        for (stamp, fraction, eligible) in [
+            ("1970-01-01T00:00:00Z", "1", true),
+            ("1970-01-01T00:00:00Z", "0.99999", false),
+            ("1970-01-01T00:00:01Z", "1", false),
+            ("2024-08-30T10:00:00Z", "1", false),
+            ("2034-03-01T16:25:00Z", "1", false)
+        ] {
+            let raw = Self.usage.replacingOccurrences(of: #""id":"gemini-5h","window":"5h","remaining_fraction":1"#,
+                with: #""id":"gemini-5h","window":"5h","remaining_fraction":\#(fraction),"reset_time":"\#(stamp)""#)
+            let value = try LiveGateway.antigravity(Data(raw.utf8), models: Data(Self.models.utf8),
+                                                     identity: "fixture@example.invalid", at: now)[0]
+            #expect((value.session?.resetsAt == nil) == eligible)
+            var schedule = KickSchedule()
+            #expect((schedule.evaluate(value, now: now, graceMinutes: 0) == .ready) == eligible)
+        }
+    }
+
+    @Test func agyPreflightRejectsNewTimerEvenAtFullQuota() async throws {
+        let login = "Signed in as synthetic@example.invalid"
+        let stamp = ISO8601DateFormatter().string(from: Date().addingTimeInterval(18000))
+        let usage = Self.usage.replacingOccurrences(of: #""id":"gemini-5h""#,
+            with: #""id":"gemini-5h","reset_time":"\#(stamp)""#)
+        let transport = FixtureCLI([login, usage, Self.models, login])
+        let gateway = LiveGateway(paths: [.antigravity: URL(fileURLWithPath: "/synthetic/agy")], runner: transport)
+        let reading = try LiveGateway.antigravity(Data(Self.usage.utf8), models: Data(Self.models.utf8),
+                                                  identity: "synthetic@example.invalid", at: .now)[0]
+        await #expect(throws: ProviderIssue.rejected) { try await gateway.send(reading) }
+        #expect(await transport.captured().count == 4)
     }
     @Test func ambiguousIdentityBlocked() {
         #expect(throws: ProviderIssue.identity) { try LiveGateway.loginIdentity(Data("a@example.invalid b@example.invalid".utf8)) }

@@ -42,7 +42,11 @@ separate Claude account. None of these choices persist.
 The regular app offers **View Live Usage** when all sources are off.
 The `--usage-only` launch option goes directly to that mode and skips
 loading saved settings or registering a login item. An optional
-`--show-window` opens the menu popover directly on Overview.
+`--show-window` opens the menu popover directly on Overview in either mode.
+When entering the viewer from the regular app, the stopped all-off
+scheduler retains its exclusive lock. **Set Up Kickoffs** restores it
+without transferring any viewer choices. A direct `--usage-only` launch
+has no scheduler to restore.
 The demo bundle and screenshot exporter always select synthetic data,
 even when given these options.
 
@@ -71,8 +75,14 @@ account binding. Attempt history survives. The next poll for an enabled
 source is due in five minutes or at the first known reset, grace or retry
 deadline, whichever comes first. Pause All allows usage checks to continue.
 
-1. The first scheduled check after switch-on binds a verified account with a
-   weekly quota. A failed connection leaves no pending authorization for
+1. `LegacyJobs` maps known local LaunchAgent files to individual subscriptions.
+   Switching on with a matching file or with only a weekly Codex allowance
+   stores a monitoring choice in `SavedState.monitors` without a binding.
+   Monitoring bypasses model discovery and authorization. Removing the
+   file or gaining a five-hour allowance cannot turn a monitor into a sender.
+   A conflict found later blocks the matching sender, including early sends.
+   For a sending subscription, the first scheduled check binds a verified
+   account with a weekly quota. A failed connection leaves no pending authorization for
    another sign-in. A changed identity requires an explicit switch off and
    back on. The live Claude switch authorizes web reads only.
 2. `KickSchedule` rejects unknown identities, unverified models, bad fractions,
@@ -82,8 +92,9 @@ deadline, whichever comes first. Pause All allows usage checks to continue.
    around five hours is a candidate. A newly appearing deadline during
    grace or a fixed deadline across distinct polls indicates activity even
    if Codex rounds usage to zero. For Antigravity the five-hour bucket
-   must be completely full with no reset time. A future Antigravity reset
-   counts as active even if the provider rounds the quota to 100%.
+   must be completely full with no reset time. A full bucket with the
+   exact Unix epoch sentinel also has no reset time. Other expired dates
+   remain blocked. A future Antigravity reset counts as active even at 100%.
 3. Each scheduled observation must still qualify. Errors, account changes,
    active usage, a gap longer than six minutes, clock rollback or interrupted
    scheduling discard the previous grace period. Refresh and the core dry

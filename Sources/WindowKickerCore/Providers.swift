@@ -219,7 +219,13 @@ public struct LiveGateway: QuotaGateway {
             for bucket in buckets {
                 guard let id = bucket["id"] as? String, ["gemini-5h", "gemini-weekly", "3p-5h", "3p-weekly"].contains(id) else { continue }
                 guard windows[id] == nil, bucket["window"] as? String == (id.hasSuffix("-5h") ? "5h" : "weekly") else { throw ProviderIssue.invalidUsage }
-                windows[id] = try fraction(number(bucket["remaining_fraction"]), reset: date(bucket["reset_time"]))
+                let remaining = try number(bucket["remaining_fraction"])
+                let reset = try date(bucket["reset_time"])
+                // Some agy versions encode "no reset yet" at the Unix epoch.
+                // Only the exact sentinel on a full bucket is equivalent to
+                // an omitted reset. Never discard a real, even expired, date.
+                let noReset = remaining == 1 && reset?.timeIntervalSince1970 == 0
+                windows[id] = try fraction(remaining, reset: noReset ? nil : reset)
             }
         }
         guard let text = String(data: models, encoding: .utf8) else { throw ProviderIssue.unsupportedModel }

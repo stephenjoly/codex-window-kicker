@@ -5,6 +5,12 @@ migration. Its switches control checks for that session only. Building,
 viewing live limits, opening the demo and running the release checks
 leave existing jobs and login items alone.
 
+The app checks each subscription separately. A Codex or Claude job does not block
+Antigravity. If you enable a subscription that has a known local job,
+Window Kicker monitors that subscription without sending. Removing the
+job does not enable prompts. Switch the subscription off and back on
+after retiring its old scheduler to opt in.
+
 ## Inspect first
 
 Quit any previous menu-bar wrapper and keep the new provider switches off.
@@ -17,7 +23,9 @@ On a Mac with this checkout, run the read-only check.
 A file can have `loaded=no` and still run after the next login. Check every
 machine using the same subscription, including remote timers and cron jobs.
 The native app checks the known local plist paths only. It cannot detect
-remote timers or coordinate multiple Macs.
+remote timers or coordinate multiple Macs. The retirement script handles
+the original Codex and Claude labels together. Do not run it just to
+enable an independent Gemini subscription.
 
 ## After approving the change
 

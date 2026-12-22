@@ -84,6 +84,10 @@ private struct InstalledGateway: QuotaGateway {
         await LiveGateway(paths: Self.paths(), runner: LocalCLI()).read(source)
     }
 
+    func readUsage(_ source: ProviderSource) async -> [ProviderReading] {
+        await InstalledUsageReader().read(source)
+    }
+
     func send(_ reading: ProviderReading) async throws {
         try await LiveGateway(paths: Self.paths(), runner: LocalCLI()).send(reading)
     }
@@ -98,6 +102,8 @@ final class AppModel {
     let power: PowerController
     var demoLogin = false
     private(set) var engine: WindowEngine?
+    private var inactiveScheduler: WindowEngine?
+    var canReturnToSetup: Bool { inactiveScheduler != nil }
     private(set) var demoSession: DemoSession?
     var scenario: DemoScenario { demoSession?.scenario ?? .normal }
     private(set) var paths: [ProviderSource: URL] = [:]
@@ -115,7 +121,7 @@ final class AppModel {
         demo = args.contains("--demo") || render != nil
             || Bundle.main.object(forInfoDictionaryKey: "WindowKickerDemo") as? Bool == true
         let usageOnly = !demo && args.contains("--usage-only")
-        opensMenu = render == nil && (demo || (usageOnly && args.contains("--show-window")))
+        opensMenu = render == nil && (demo || args.contains("--show-window"))
         power = PowerController(demo: demo)
         login = LoginItem(demo || usageOnly ? nil : SMAppService.mainApp)
         if demo {
@@ -126,7 +132,7 @@ final class AppModel {
             rescan()
             do {
                 engine = try WindowEngine(gateway: InstalledGateway(), store: StateStore(),
-                                          legacyCheck: Self.hasLegacyJob)
+                                          legacyCheck: Self.legacySources)
             } catch StoreError.alreadyRunning {
                 launchError = "Another copy of Window Kicker is running. Use its menu bar icon or quit it first."
             } catch {
@@ -144,6 +150,9 @@ final class AppModel {
             rescan()
             let live = try WindowEngine(usageOnly: InstalledUsageReader())
             engine?.stop()
+            // Only the regular app, with every switch off, can return to
+            // setup. A --usage-only launch never owns a scheduler or a lock.
+            inactiveScheduler = engine
             engine = live
             if start { live.start() }
         } catch {
@@ -151,12 +160,18 @@ final class AppModel {
         }
     }
 
-    private static func hasLegacyJob() -> Bool {
+    func returnToSetup() {
+        guard let scheduler = inactiveScheduler, scheduler.subscriptions.isEmpty,
+              engine?.isUsageOnly == true else { return }
+        engine?.stop()
+        inactiveScheduler = nil
+        engine = scheduler
+        if !scheduler.storageFailure { scheduler.start() }
+    }
+
+    private static func legacySources() -> Set<ProviderSource> {
         let agents = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/LaunchAgents")
-        return ["com.codex-window-kicker.agent", "com.claude-window-kicker.agent",
-                "com.stephenjoly.codex-window-kicker"].contains { label in
-            FileManager.default.fileExists(atPath: agents.appending(path: label + ".plist").path)
-        }
+        return LegacyJobs.sources(in: agents)
     }
 
     func rescan() {

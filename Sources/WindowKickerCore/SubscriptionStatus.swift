@@ -16,6 +16,7 @@ public struct SubscriptionStatus {
         let row = engine.rows[id] ?? ProviderStatus()
         let usage = row.reading
         let web = source == .claude && !engine.isDemo
+        let olderJob = engine.legacySources.contains(source)
         let schedule = engine.schedule(for: id)
         let history = schedule?.lastKickoffAt.map { "Last kickoff " + Presentation.ago($0, now: now) }
         let confirmed = schedule?.lastConfirmedAt.map { (0..<60).contains(now.timeIntervalSince($0)) } ?? false
@@ -47,14 +48,16 @@ public struct SubscriptionStatus {
             default: if !enabled { subtitle = "Check Connections in Settings, then turn on again." }
             }
         } else if !enabled {
-            title = web ? "Off · Turn on to check web usage only" : "Off · No checks or kickoffs"
+            if web { title = "Off · Turn on to check web usage only" }
+            else if olderJob { title = "Off · Usage only while an older job is installed" }
+            else { title = "Off · No checks or kickoffs" }
         } else if engine.connecting.contains(source) {
             title = "Checking your subscription…"
         } else if case .awaitingConfirmation = row.decision {
             let accepted = schedule?.lastKickoffAt.map { $0 >= (schedule?.lastAttemptAt ?? .distantFuture) } ?? false
             title = accepted ? "Prompt accepted" : "Delivery uncertain"
             subtitle = "Waiting for the provider to confirm the window."
-        } else if case .waiting(let date) = row.decision, !engine.state.paused, !engine.legacyConflict {
+        } else if case .waiting(let date) = row.decision, engine.kickoffsEnabled(source) {
             if date > now {
                 title = "Auto kickoff in \(Presentation.countdown(date, now: now)) \(Presentation.kickoffTime(date, now: now))"
                 explanation = title + "."
@@ -86,6 +89,11 @@ public struct SubscriptionStatus {
                 if let end = quota.resetsAt, end > now {
                     explanation = (confirmed ? "Window confirmed. Active until " : "Already active until ")
                         + Presentation.localTime(end, now: now) + "."
+                    if !engine.isDemo && !confirmed && engine.kickoffsEnabled(source) {
+                        let recheck = "Recheck " + Presentation.kickoffTime(end, now: now)
+                        note = "Timer running · " + recheck
+                        explanation = "Timer running. " + recheck + " for an unused window."
+                    }
                 }
             } else {
                 title = row.decision == .ready ? "Checking again before kickoff…" : "Reset time unavailable"
@@ -93,7 +101,12 @@ public struct SubscriptionStatus {
             if web {
                 note = "Web usage only · No kickoffs"
                 explanation = nil
-            } else if engine.state.paused || engine.legacyConflict {
+            } else if engine.monitorsOnly(source) {
+                if !weekly || quota.remaining > 0 {
+                    note = weekly ? "Monitoring only · No five-hour limit" : "Monitoring only · Kickoffs off"
+                }
+                explanation = nil
+            } else if engine.state.paused || olderJob {
                 note = engine.state.paused ? "Kickoffs paused" : "Kickoffs blocked by an older job"
                 explanation = nil
             }

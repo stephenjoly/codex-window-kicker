@@ -81,13 +81,11 @@ struct KickerPopover: View {
             VStack(alignment: .leading, spacing: 0) {
                 if engine.storageFailure {
                     warning("Couldn’t save changes. Checks have stopped. Check Application Support and restart Window Kicker.")
-                } else if engine.legacyConflict {
-                    warning("An older job is installed. Live usage is available. Kickoffs are blocked until the old job is retired.")
                 }
                 if page == .home && !model.demo && !engine.isUsageOnly &&
                     engine.subscriptions.isEmpty && !engine.storageFailure {
                     HStack(spacing: 10) {
-                        Text("See your limits without sending prompts.").font(.callout).foregroundStyle(.secondary)
+                        Text("Turn on a subscription below to set up kickoffs.").font(.callout).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                         Button("View Live Usage") { model.openLiveUsage() }.buttonStyle(PillStyle())
@@ -145,10 +143,15 @@ struct KickerPopover: View {
     private var sessionBar: some View {
         HStack(spacing: 8) {
             if engine.isUsageOnly {
-                Label(model.demo ? "Sample usage" : "Live usage", systemImage: "waveform.path.ecg")
+                Label(model.demo ? "Sample usage" : "Kickoffs off", systemImage: "waveform.path.ecg")
                     .fontWeight(.medium)
                 Spacer(minLength: 0)
-                Text(status).foregroundStyle(.secondary)
+                if model.canReturnToSetup {
+                    Button("Set Up Kickoffs") { model.returnToSetup() }.buttonStyle(PillStyle())
+                        .help("Return to the regular app with all subscriptions off.")
+                } else {
+                    Text(status).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
             } else {
                 Text(status).foregroundStyle(.secondary).lineLimit(1).layoutPriority(1)
                 Spacer(minLength: 0)
@@ -162,7 +165,7 @@ struct KickerPopover: View {
                     }
                 }
                 .buttonStyle(PillStyle())
-                .disabled(engine.storageFailure || (!engine.state.paused && engine.subscriptions.isEmpty))
+                .disabled(engine.storageFailure || (!engine.state.paused && !engine.subscriptions.contains(where: engine.kickoffsEnabled)))
                 .help("Pause kickoffs and continue checking usage for enabled subscriptions.")
             }
         }
@@ -199,12 +202,18 @@ struct KickerPopover: View {
     private var status: String {
         if engine.storageFailure { return "Checks stopped" }
         if engine.isUsageOnly {
-            if refreshing || !engine.checks.isEmpty { return "Updating usage…" }
-            if engine.subscriptions.isEmpty { return "All subscriptions off" }
-            return "Read only · Kickoffs disabled"
+            return model.demo ? "Read only · Kickoffs disabled" : "Quit and reopen normally to set up."
         }
         if engine.state.paused { return "All kickoffs paused" }
-        if engine.health == .warning || engine.legacyConflict { return "Needs attention" }
+        if engine.health == .warning { return "Needs attention" }
+        if !engine.isDemo {
+            let enabled = engine.subscriptions.filter(engine.kickoffsEnabled)
+            if enabled == [.antigravity] { return "Gemini kickoffs on" }
+            if enabled == [.codex] { return "Codex kickoffs on" }
+            if !enabled.isEmpty { return "Automatic kickoffs on" }
+            if !engine.connecting.isEmpty { return "Checking subscription…" }
+            if !engine.subscriptions.isEmpty { return "Monitoring only · Kickoffs off" }
+        }
         if !engine.checks.isEmpty || refreshing { return "Checking usage…" }
         if refreshed { return "Up to date" }
         switch engine.subscriptions.count {
@@ -215,7 +224,7 @@ struct KickerPopover: View {
     }
 
     @ViewBuilder private var sampleMenu: some View {
-        if !engine.isUsageOnly, let session = model.demoSession {
+        if engine.isDemo, let session = model.demoSession {
             Menu {
                 Picker("Sample data", selection: Binding(get: { model.scenario }, set: { model.select($0) })) {
                     ForEach(DemoScenario.allCases, id: \.self) { scenario in
@@ -267,7 +276,7 @@ struct KickerPopover: View {
                     Button(action: refresh) {
                         Image(systemName: refreshSymbol).frame(width: 16, height: 22)
                     }
-                    .disabled(busy || (engine.subscriptions.isEmpty && !engine.legacyConflict))
+                    .disabled(busy || (engine.subscriptions.isEmpty && engine.legacySources.isEmpty))
                     .accessibilityLabel("Refresh").help("Refresh usage without sending prompts")
                     .keyboardShortcut("r")
                     if !engine.isUsageOnly {

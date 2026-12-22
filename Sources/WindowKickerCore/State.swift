@@ -26,6 +26,9 @@ public struct SavedState: Codable, Sendable {
     public var paused = false
     public var graceMinutes = 10
     public var monitorClaude = false
+    /// A usage switch never turns into permission to send when a legacy
+    /// job is removed or a plan gains a five-hour allowance. Optional for v1.
+    public var monitors: Set<ProviderSource>?
     public var bindings: [ProviderID: String] = [:]
     public var history: [String: KickSchedule] = [:]
     public var activity: [ActivityEntry] = []
@@ -93,6 +96,7 @@ public final class StateStore: StateStoring {
         guard var state = try? JSONDecoder().decode(SavedState.self, from: data),
               state.version == 1, (0...60).contains(state.graceMinutes),
               state.bindings[.claude] == nil, state.activity.count <= 100,
+              state.monitors?.allSatisfy({ $0 != .claude && state.bindings[$0.primary] == nil }) != false,
               state.bindings.values.allSatisfy({ !$0.isEmpty }) else {
             throw StoreError.invalidState
         }

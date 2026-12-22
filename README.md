@@ -9,6 +9,19 @@ the next reset in local time, a countdown and the last successful kickoff.
 one subscription. Off stops its checks and kickoffs. A kickoff sends a short
 prompt and consumes a small amount of quota.
 
+## Start Antigravity automatically
+
+Open the regular **Window Kicker.app** and switch on **Antigravity**.
+Check for **Gemini kickoffs on** beside **Pause All** and open
+**Kickoff Preview**. The switch in the separate usage viewer only reads
+limits. A waveform menu icon means the app is monitoring only.
+
+**Timer running** means Gemini already reports a future reset, even if
+100% remains. Window Kicker checks again after the reset. Once the
+window is verified unused, **Auto kickoff in…** counts down the grace
+period. **Kick Off Now** can skip the remaining wait once. **Activity**
+records the prompt response and subsequent window confirmation separately.
+
 ## See your real limits without sending prompts
 
 Open **Window Kicker.app**, click its menu icon and choose **View Live Usage**
@@ -25,8 +38,9 @@ controls checks for one subscription. The viewer starts all three checks
 in memory, never sends prompts and discards its choices when you quit.
 Click outside to dismiss the popover. The menu icon brings you back to
 the same tab. Hover over the icon for the source of a connection warning.
-To set up kickoffs, quit the viewer and reopen the regular app after
-[migration](docs/migration.md).
+If you entered from the regular app, choose **Set Up Kickoffs** to return
+with all switches off. If you launched with `--usage-only`, quit and
+reopen the regular app without that flag.
 
 **Overview** shows all three subscriptions. Click a name or choose the
 **ChatGPT**, **Antigravity** or **Claude** tab for full-width meters, the
@@ -108,9 +122,11 @@ idle controls. It does not change system power preferences.
 
 ## Enable automatic kickoffs
 
-1. If you have an older local or remote scheduler, [retire it first](docs/migration.md).
-   One account should have only one scheduler. The app blocks activation when
-   it finds a known local LaunchAgent file.
+1. Check for another scheduler on the **same subscription** and
+   [retire it first](docs/migration.md). With an older Codex job you can
+   still monitor Codex and automate Antigravity. A switch enabled
+   for monitoring stays that way until you explicitly turn it off and
+   back on after resolving the conflict.
 2. Copy **Window Kicker.app** from `dist` to Applications and open it.
    The pause icon is the expected first-launch state. Find it at the right
    of the menu bar. The regular app has no Dock icon or main window.
