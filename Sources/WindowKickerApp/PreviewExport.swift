@@ -12,10 +12,10 @@ enum PreviewExport {
         guard model.demo else { throw ExportError.noDemo }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         for scenario in DemoScenario.allCases {
-            model.select(scenario)
-            guard let engine = model.engine else { throw ExportError.noDemo }
-            await engine.check(.scheduled)
             for (name, scheme) in [("light", ColorScheme.light), ("dark", .dark)] {
+                model.select(scenario)
+                guard let engine = model.engine else { throw ExportError.noDemo }
+                await engine.check(.scheduled)
                 let base = directory.appending(path: name, directoryHint: .isDirectory)
                 try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
                 let menu = KickerPopover(engine: engine, model: model)
@@ -30,8 +30,6 @@ enum PreviewExport {
                     model.showDryCheck = false
                     engine.setPaused(true)
                     try await capture(menu, scheme, base.appending(path: "paused.png"))
-                    engine.setPaused(false)
-                    await engine.check(.scheduled)
                 } else if scenario == .failure {
                     try await capture(SettingsView(engine: engine, model: model), scheme,
                                       base.appending(path: "settings-connections.png"))

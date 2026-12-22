@@ -22,7 +22,7 @@ struct SettingsView: View {
                 }
                 LabeledContent("Grace period") {
                     HStack(spacing: 10) {
-                        Slider(value: Binding(get: { model.grace }, set: { model.grace = $0 }), in: 0...60, step: 1) { editing in
+                        Slider(value: Binding(get: { model.grace }, set: { model.grace = $0.rounded() }), in: 0...60) { editing in
                             model.draggingGrace = editing
                             if !editing { engine.setGraceMinutes(Int(model.grace)) }
                         }
@@ -49,6 +49,8 @@ struct SettingsView: View {
             } footer: {
                 Text(explanation)
                     .foregroundStyle(.secondary).font(.callout)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Section {
@@ -62,8 +64,13 @@ struct SettingsView: View {
                      ? "Demo uses synthetic accounts. Open at Login is unavailable and changes are temporary."
                      : "Window Kicker uses existing sign-ins. It never installs tools. Quitting stops all checks.")
                     .font(.callout).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
+        }
+        .formStyle(.grouped)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             HStack {
                 if !model.demo {
                     Button("Show Data Folder") { NSWorkspace.shared.open(StateStore.directory) }
@@ -75,9 +82,12 @@ struct SettingsView: View {
                 }
                 .disabled(!engine.checks.isEmpty || engine.storageFailure)
             }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .background(.bar)
+            .overlay(alignment: .top) { Divider() }
         }
-        .formStyle(.grouped)
-        .frame(width: 520, height: 546)
+        .frame(width: 520, height: 590)
         .onAppear {
             model.grace = Double(engine.state.graceMinutes)
             model.rescan()
@@ -150,7 +160,7 @@ private struct ConnectionRow: View {
                 Spacer()
                 Text(status).font(.callout).foregroundStyle(.secondary)
             }
-            if model.demo || model.paths[source] != nil {
+            if issue != .missingTool && (model.demo || model.paths[source] != nil) {
                 Text(model.demo ? "~/Demo/bin/" + source.executable : model.paths[source]?.path ?? "")
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                     .textSelection(.enabled)

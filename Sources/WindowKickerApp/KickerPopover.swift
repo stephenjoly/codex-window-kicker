@@ -76,7 +76,7 @@ struct KickerPopover: View {
         if count == 0 { return "Monitoring only" }
         let checked = engine.rows.values.compactMap(\.checkedAt).max()
         let suffix = checked.map { " · Checked " + Presentation.ago($0, now: now) } ?? ""
-        return "\(count) automatic" + suffix
+        return "\(count) enabled" + suffix
     }
 
     private func warning(_ text: String) -> some View {
@@ -188,9 +188,7 @@ private struct ProviderRow: View {
             }
             if let window, !row.isStale {
                 ProgressView(value: window.remaining, total: 1)
-                    .progressViewStyle(.linear)
-                    .controlSize(.small)
-                    .tint(window.remaining < 0.1 ? Color.orange : (onlyMonitor ? Color.secondary : Color.accentColor))
+                    .progressViewStyle(QuotaBar(monitorOnly: onlyMonitor))
                     .accessibilityLabel(id.title + " quota remaining")
                     .accessibilityValue(Presentation.remaining(window.remaining))
                 Text(Presentation.reset(window, now: now, weekly: weeklyOnly || weeklyCapped))
@@ -277,5 +275,22 @@ private struct ProviderRow: View {
         if let weekly = reading?.weekly { details.append("Weekly quota · " + Presentation.remaining(weekly.remaining)) }
         if let date = schedule?.lastConfirmedAt { details.append("Window confirmed " + Presentation.localTime(date, now: now)) }
         return details.joined(separator: "\n")
+    }
+}
+
+private struct QuotaBar: ProgressViewStyle {
+    let monitorOnly: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        let fraction = configuration.fractionCompleted ?? 0
+        let color = fraction < 0.1 ? Color.orange : (monitorOnly ? .secondary : .accentColor)
+        GeometryReader { bar in
+            ZStack(alignment: .leading) {
+                Capsule().fill(.quaternary)
+                Capsule().fill(color).frame(width: bar.size.width * fraction)
+            }
+        }
+        .frame(height: 4)
+        .padding(.vertical, 2)
     }
 }

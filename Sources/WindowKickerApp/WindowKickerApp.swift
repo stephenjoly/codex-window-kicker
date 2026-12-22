@@ -23,6 +23,18 @@ struct WindowKickerApp: App {
         }
         .menuBarExtraStyle(.window)
 
+        // A discoverable, keyboard-accessible copy of the real menu content
+        // for the isolated demo. The live app launches without a window.
+        Window("Window Kicker Demo", id: "demo") {
+            if model.demo, let engine = model.engine {
+                KickerPopover(engine: engine, model: model)
+            }
+        }
+        .defaultLaunchBehavior(model.demo && model.renderDirectory == nil ? .presented : .suppressed)
+        .restorationBehavior(.disabled)
+        .windowResizability(.contentSize)
+        .commandsRemoved()
+
         Settings {
             if let engine = model.engine {
                 SettingsView(engine: engine, model: model)
