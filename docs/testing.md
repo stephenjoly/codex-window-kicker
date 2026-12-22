@@ -42,7 +42,7 @@ deadline. The second reaches its confirmation check.
 1. With a local build, run
    `open -n 'dist/Window Kicker.app' --args --usage-only --show-window`.
    Alternatively, choose **View Live Usage** in the regular app with all
-   subscriptions off. Look for **Live usage** and **Kickoffs disabled**.
+   subscriptions off. Look for **Kickoffs off** and the waveform menu icon.
    The viewer opens on **Overview**. The icon’s tooltip identifies
    a provider with a connection error.
 2. Select the **ChatGPT** and **Antigravity** tabs. A provider that only
@@ -55,12 +55,18 @@ deadline. The second reaches its confirmation check.
 4. Open **Settings** and select a connection to see its tool path. Leave
    the power switches off during this check. Dismiss the popover, then click
    the icon to return to Settings. Choose **Quit** to stop the checks.
+   When you entered from the regular app, you can also use **Back**
+   and **Set Up Kickoffs** to return to the all-off scheduler.
 
 This walkthrough reads your accounts. For a private offline comparison,
 open the release screenshots. The viewer examples use synthetic data.
 See `usage-overview.png` for all three switches, `usage-weekly.png` for
 weekly-only ChatGPT, `usage-only.png` for Antigravity and
 `usage-disconnected.png` for a missing web session.
+The **Overview** example in `sample-auto-overview.png` shows monitoring
+for weekly-only ChatGPT, Gemini kickoffs on and Claude off. Compare
+`sample-gemini-on.png` with the **Antigravity** tab. A full allowance
+with an existing timer shows a recheck time and no early kickoff button.
 
 ## Local verification
 

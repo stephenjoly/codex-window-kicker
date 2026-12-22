@@ -53,7 +53,7 @@ for scheme in light dark; do
                 kickoff-preview prompt-accepted window-confirmed activity claude-activity empty-activity \
                 settings settings-connections power-awake power-lid antigravity-limits claude-off \
                 codex-detail antigravity-detail claude-detail usage-only usage-overview \
-                usage-weekly usage-disconnected usage-off; do
+                usage-weekly usage-disconnected usage-off sample-auto-overview sample-gemini-on; do
     [[ -s "$work/previews/$scheme/$screen.png" ]] || { print -u2 "Missing $scheme/$screen"; exit 1; }
   done
 done

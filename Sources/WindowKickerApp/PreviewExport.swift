@@ -20,6 +20,22 @@ enum PreviewExport {
         }
     }
 
+    /// Exercise the regular scheduler's presentation with fake limits and
+    /// no route to any CLI. A full bucket can still have a running timer.
+    private struct SampleSchedule: QuotaGateway {
+        let start: Date
+        func read(_ source: ProviderSource) async -> [ProviderReading] {
+            let rows = await SampleReader().read(source)
+            return rows.map { row in
+                guard row.provider == .gemini else { return row }
+                return ProviderReading(provider: .gemini, observedAt: row.observedAt, accountID: row.accountID,
+                                       session: QuotaWindow(remaining: 1, resetsAt: start.addingTimeInterval(17400)),
+                                       weekly: row.weekly, model: row.model)
+            }
+        }
+        func send(_ reading: ProviderReading) async throws { throw ExportError.invalidState }
+    }
+
     static func run(model: AppModel, directory: URL) async throws {
         guard model.demo else { throw ExportError.noDemo }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -75,6 +91,20 @@ enum PreviewExport {
                         throw ExportError.invalidState
                     }
                     viewer.stop()
+                    let mixed = try WindowEngine(gateway: SampleSchedule(start: .now), store: MemoryStore(),
+                                                 automatic: false, legacyCheck: { [.codex, .claude] })
+                    mixed.start()
+                    mixed.setEnabled(true, for: .codex)
+                    mixed.setEnabled(true, for: .gemini)
+                    await mixed.check(.scheduled)
+                    guard mixed.kickoffsEnabled(.antigravity), mixed.monitorsOnly(.codex),
+                          !mixed.isSubscribed(.claude), mixed.rows[.gemini]?.decision == .active,
+                          mixed.schedule(for: .gemini)?.lastAttemptAt == nil else { throw ExportError.invalidState }
+                    for (file, source) in [("sample-auto-overview", nil), ("sample-gemini-on", ProviderSource.antigravity)] {
+                        let menu = KickerPopover(engine: mixed, model: model, detailSource: source)
+                        try await capture(menu, scheme, base.appending(path: file + ".png"))
+                    }
+                    mixed.stop()
                     try await show("activity", .activity)
                     try await show("settings", .settings)
                     model.setPower(.awake)
