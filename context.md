@@ -21,6 +21,12 @@ alongside the native scheduler for the same account.
   Claude/GPT read-only and simulates Open at Login. Native automation still
   starts off. The native app requires an available GPT model before it can
   enable kickoffs for the Antigravity Claude/GPT group.
+- HTML Settings and Kickoff Preview open inside the popover. Provider
+  switches control automatic kickoffs while usage tracking continues.
+  The preview reads the same live deadlines as the simulated scheduler.
+  Kick Off Now skips the remaining grace period for one eligible window,
+  rechecks it and simulates a prompt. The native Dry Check stays read-only
+  and the native app has no manual kickoff button.
 - The HTML Power switches simulate three states. The default allows sleep,
   the first keeps the Mac awake and the second includes the built-in display
   with the lid closed. No monitor or browser wake lock is required to try the

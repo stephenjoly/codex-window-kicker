@@ -15,14 +15,25 @@ browser. You can share that file on its own. The interactive mock-up uses
 sample data and works offline. It leaves your accounts, login items and
 installed app untouched.
 
-1. Use the lightning bolt in the menu bar to close and reopen the popover.
-   The half-filled circle switches between light and dark appearance.
-2. Choose **Sample data → Skip to Next Change**. When Gemini shows
-   **Prompt accepted**, skip again to see **Window confirmed**.
-3. Open **Activity** to see both events. Close it with the red button or
-   Escape, then open **Settings** from the gear to change the grace period.
-4. Use **Sample data → Reset Demo Data** to start over. After **Quit**, click
-   the Window Kicker icon on the simulated desktop to reopen the demo.
+1. Look at **Antigravity Gemini**. Its five-hour window is unused, with
+   about four minutes left in the ten-minute grace period. On a live
+   account, using Gemini first would cancel that automatic kickoff.
+2. Open **Kickoff Preview** for a live explanation of each provider's next
+   action. Opening it leaves the timers alone. Choose **Kick Off Now** to
+   recheck an eligible window and skip the remaining wait just this once.
+3. After **Prompt accepted**, choose **Sample data → Skip to Next Change**
+   to see **Window confirmed**. Open **Activity** to see the two events.
+   Close Activity with the red button or Escape.
+4. Choose **Sample data → Reset Demo Data**. Toggle Gemini off and its
+   usage stays visible while the automatic kickoff stops. Rows with an eye
+   explain why they can only report usage.
+5. Open **Settings** in the popover to change the grace period or try the
+   Power controls. **Back** or Escape returns to the previous view.
+
+To try the automatic path, reset the demo and choose **Skip to Next Change**
+instead of **Kick Off Now**. The lightning bolt closes and reopens the popover.
+The half-filled circle switches appearances. After **Quit**, click the app
+icon on the simulated desktop to reopen it.
 
 ### Try the Power settings in the HTML preview
 
