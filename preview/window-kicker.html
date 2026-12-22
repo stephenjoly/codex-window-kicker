@@ -18,10 +18,9 @@
   --switch-off: rgba(120,120,128,.24);
   --glass: rgba(247,247,250,.7); --glass-hi: rgba(255,255,255,.9); --glass-rim: rgba(255,255,255,.4); --glass-line: rgba(0,0,0,.14); --sheen: rgba(255,255,255,.4);
   --menu: rgba(246,246,249,.98);
-  --win: #f0f0f3; --group: #fff; --group-line: rgba(0,0,0,.08); --win-line: rgba(0,0,0,.2); --win-hi: rgba(255,255,255,.9); --bar: rgba(233,233,237,.94);
+  --win: #f0f0f3; --group: #fff; --group-line: rgba(0,0,0,.08);
   --mb-text: #14161b; --mb-bg: rgba(255,255,255,.22); --mb-hl: rgba(0,0,0,.11);
   --mark-bg: #131315; --mark-fg: #fff;
-  --light-off: #d1d1d5;
   /* daylight wallpaper */
   --sky0: #8cbbe2; --sky1: #cfe1ee; --sky2: #f6e1c6; --sun: #fff0cf; --sun-core: #fffaf0;
   --cloud: #fff; --cloud-o: .55; --stars: 0; --haze: #f1f3f2; --haze-o: .55;
@@ -37,10 +36,9 @@
   --switch-off: rgba(255,255,255,.17);
   --glass: rgba(33,33,40,.64); --glass-hi: rgba(255,255,255,.17); --glass-rim: rgba(255,255,255,.06); --glass-line: rgba(0,0,0,.6); --sheen: rgba(255,255,255,.07);
   --menu: rgba(40,40,47,.985);
-  --win: #1f1f22; --group: #2a2a2e; --group-line: rgba(255,255,255,.06); --win-line: rgba(0,0,0,.75); --win-hi: rgba(255,255,255,.1); --bar: rgba(31,31,34,.95);
+  --win: #1f1f22; --group: #2a2a2e; --group-line: rgba(255,255,255,.06);
   --mb-text: #fff; --mb-bg: rgba(8,8,22,.2); --mb-hl: rgba(255,255,255,.2);
   --mark-bg: #f1f1f3; --mark-fg: #131315;
-  --light-off: #4a4a4f;
   /* dusk wallpaper */
   --sky0: #0e1330; --sky1: #2e2957; --sky2: #cf7c66; --sun: #ffa56c; --sun-core: #ffd6a3;
   --cloud: #f0a39c; --cloud-o: .3; --stars: .9; --haze: #c8857f; --haze-o: .38;
@@ -130,8 +128,15 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
 .pct { font-size: 12.5px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pct.low { color: var(--orange-text); }
 .ctl { flex: none; width: 32px; display: inline-flex; align-items: center; justify-content: flex-end; }
-.eye { justify-content: center; color: var(--text-2); }
-.eye svg { width: 16px; height: 16px; }
+.models { display: inline-flex; align-items: center; gap: 3px; padding: 2px 4px; margin: -2px 0; border: 0; background: transparent; border-radius: 6px; }
+.models:hover { background: var(--hover); }
+.models:active, .models[aria-expanded="true"] { background: var(--press); }
+.models svg { width: 13px; height: 13px; transition: transform .16s; }
+.models[aria-expanded="true"] svg { transform: rotate(180deg); }
+.other-models { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--sep); }
+.other-models .row-head { justify-content: space-between; font-size: 12.5px; }
+.other-models b { font-weight: 600; }
+.other-models .note { text-wrap: pretty; }
 .bar { height: 4px; margin: 8px 0 7px; border-radius: 2px; background: var(--track); overflow: hidden; }
 .bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .6s cubic-bezier(.16,1,.3,1), background .3s; }
 .bar.mon i { background: var(--mon); }
@@ -143,6 +148,7 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
 .reset { margin: 0; font-size: 12px; font-variant-numeric: tabular-nums; }
 .reset b { font-weight: 600; }
 .reset span { color: var(--text-2); }
+.reset .kick-time { white-space: nowrap; }
 .decision { display: flex; align-items: center; justify-content: space-between; gap: 6px 10px; }
 .decision > :first-child { min-width: 0; }
 .decision .kick-now { flex: none; }
@@ -206,22 +212,7 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
 .menu [aria-checked="true"] .check { visibility: visible; }
 .menu hr { height: 1px; margin: 5px 9px; border: 0; background: var(--sep); }
 
-/* Windows */
-.win { position: absolute; z-index: 12; display: flex; flex-direction: column; overflow: hidden; border-radius: 16px; outline: none; background: var(--win); box-shadow: inset 0 1px 0 var(--win-hi), 0 0 0 .5px var(--win-line), 0 28px 70px -16px rgba(0,0,0,.5), 0 6px 16px rgba(0,0,0,.12); animation: win-in .2s cubic-bezier(.16,1,.3,1); }
-@keyframes win-in { from { opacity: 0; transform: scale(.975); } }
-#win-activity { width: min(510px, calc(100% - 16px)); height: 400px; }
-.titlebar { flex: none; height: 38px; padding: 0 14px; display: grid; grid-template-columns: 60px 1fr 60px; align-items: center; user-select: none; -webkit-user-select: none; touch-action: none; cursor: default; }
-.titlebar h2 { margin: 0; text-align: center; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.win:not(.key) .titlebar h2 { color: var(--text-2); }
-.lights { display: flex; gap: 8px; }
-.lights > * { width: 12px; height: 12px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 .5px rgba(0,0,0,.18); background: var(--light-off); }
-.win.key .l-close { background: #ff5f57; }
-.win.key { z-index: 13; }
-.l-close { position: relative; }
-.l-close::before { content: ""; position: absolute; inset: -6px; }
-.l-close svg { width: 6px; height: 6px; color: rgba(70,0,0,.75); opacity: 0; }
-.lights:hover .l-close svg, .l-close:focus-visible svg { opacity: 1; }
-.l-close:focus-visible { outline-offset: 2px; }
+/* Settings */
 #settings-panel { padding: 4px 0 12px; }
 #settings-panel .group { background: color-mix(in srgb, var(--group) 78%, transparent); }
 #settings-panel .slider { width: 116px; }
@@ -251,12 +242,14 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
 .conn-guide { margin: 4px 0 0; font-size: 12px; }
 .win-bar { flex: none; padding: 10px 16px 12px; display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--sep); }
 
-.act-head { flex: none; padding: 2px 18px 12px; display: flex; align-items: baseline; justify-content: space-between; border-bottom: 1px solid var(--sep); }
-.act-head h3 { margin: 0; font-size: 13px; font-weight: 650; }
-.act-head span { font-size: 11px; color: var(--text-2); }
-.act-list { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 0 8px 10px; list-style: none; scrollbar-width: thin; }
-.act-day { position: sticky; top: 0; z-index: 1; padding: 10px 10px 4px; font-size: 11px; font-weight: 600; color: var(--text-2); background: var(--win); }
-.act { padding: 7px 10px; display: grid; grid-template-columns: 16px minmax(0,1fr) auto; column-gap: 10px; border-radius: 8px; }
+/* Activity shares the same scroll view, toolbar and back navigation as Settings. */
+.pop-body.activity { max-height: 420px; }
+.pop-body.activity:focus-visible { outline-offset: -3px; }
+#activity-count { margin: 0 7px; color: var(--text-2); font-size: 12px; }
+.act-list { margin: 0 -6px; padding: 0 0 10px; list-style: none; }
+.act-day { padding: 12px 6px 4px; font-size: 12px; font-weight: 600; color: var(--text-2); }
+.act + .act-day { margin-top: 6px; border-top: 1px solid var(--sep); }
+.act { padding: 8px 6px; display: grid; grid-template-columns: 16px minmax(0,1fr) auto; column-gap: 10px; border-radius: 8px; }
 .act:hover { background: var(--hover); }
 .act svg { width: 16px; height: 16px; margin-top: 1px; }
 .act .clock { color: var(--text-2); }
@@ -265,7 +258,7 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
 .act.is-warn .act-msg { color: var(--text); }
 .act time { padding-top: 1px; font-size: 11px; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .act.new { animation: fade-in .4s ease-out; }
-.empty { flex: 1; display: grid; place-content: center; justify-items: center; gap: 4px; padding: 24px; text-align: center; color: var(--text-2); }
+.empty { min-height: 202px; display: grid; place-content: center; justify-items: center; gap: 4px; padding: 24px; text-align: center; color: var(--text-2); }
 .empty svg { width: 30px; height: 30px; margin-bottom: 6px; }
 .empty b { color: var(--text); font-size: 15px; font-weight: 600; }
 .empty p { margin: 0; max-width: 30ch; font-size: 12px; }
@@ -279,7 +272,6 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
   .pop-body { padding: 0 14px; }
   .win-bar { padding: 11px 14px 12px; }
   .conn-head { flex-wrap: wrap; gap: 2px 8px; }
-  .titlebar { grid-template-columns: 56px 1fr 56px; }
   .grace { flex: 1 1 185px; }
   .slider { min-width: 0; flex: 1; }
   .frow label { flex: 1; }
@@ -296,7 +288,6 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
   .tb { font-size: 12px; padding: 0 4px; }
   .pill.lg { padding: 0 8px; font-size: 12px; }
   .win-bar { padding-inline: 10px; gap: 3px; }
-  .titlebar { padding: 0 10px; }
   .pop-body { padding-inline: 11px; }
   .row { column-gap: 7px; }
   .row-head { gap: 4px; }
@@ -321,7 +312,6 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <defs>
-    <linearGradient id="g-gemini" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2f7bf6"/><stop offset=".55" stop-color="#8a6cf0"/><stop offset="1" stop-color="#d4679a"/></linearGradient>
     <linearGradient id="g-ag" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4285f4"/><stop offset=".36" stop-color="#34a853"/><stop offset=".66" stop-color="#fbbc04"/><stop offset="1" stop-color="#ea4335"/></linearGradient>
     <mask id="mk-bolt" maskUnits="userSpaceOnUse" x="0" y="0" width="16" height="16"><rect width="16" height="16" fill="#fff"/><path d="M8.9 3.3 5.1 8.9h2.5l-.5 3.8 3.8-5.6H8.4z" fill="#000"/></mask>
     <mask id="mk-warn" maskUnits="userSpaceOnUse" x="0" y="0" width="16" height="16"><rect width="16" height="16" fill="#fff"/><rect x="7.3" y="5.4" width="1.4" height="4.6" rx=".7" fill="#000"/><circle cx="8" cy="12" r=".85" fill="#000"/></mask>
@@ -337,14 +327,11 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
   <symbol id="i-back" viewBox="0 0 16 16"><path d="M9.8 3.2 5 8l4.8 4.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-down" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-check" viewBox="0 0 16 16"><path d="M3.4 8.4 6.5 11.4 12.6 4.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-  <symbol id="i-eye" viewBox="0 0 16 16"><path d="M1.3 8C2.6 5.3 5 3.6 8 3.6s5.4 1.7 6.7 4.4C13.4 10.7 11 12.4 8 12.4S2.6 10.7 1.3 8Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><circle cx="8" cy="8" r="2.1" fill="currentColor"/></symbol>
   <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 4.6V8l2.3 1.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-half" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.8a6.2 6.2 0 0 0 0 12.4Z" fill="currentColor"/></symbol>
-  <symbol id="i-x" viewBox="0 0 8 8"><path d="M1.5 1.5l5 5m0-5-5 5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
   <symbol id="i-up-s" viewBox="0 0 10 6"><path d="M1.5 4.6 5 1.4l3.5 3.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-down-s" viewBox="0 0 10 6"><path d="M1.5 1.4 5 4.6l3.5-3.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="m-codex" viewBox="0 0 16 16"><rect x=".5" y=".5" width="15" height="15" rx="4" style="fill:var(--mark-bg)"/><g fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--mark-fg)"><path d="M4.7 5.2 7.5 8l-2.8 2.8"/><path d="M8.8 10.9h2.7"/></g></symbol>
-  <symbol id="m-gemini" viewBox="0 0 16 16"><path d="M8 .6C8.5 4.6 11.4 7.5 15.4 8 11.4 8.5 8.5 11.4 8 15.4 7.5 11.4 4.6 8.5.6 8 4.6 7.5 7.5 4.6 8 .6Z" fill="url(#g-gemini)"/></symbol>
   <symbol id="m-ag" viewBox="0 0 16 16"><path d="M3.2 13.6C3.2 7.2 5.3 2.8 8 2.8s4.8 4.4 4.8 10.8" fill="none" stroke="url(#g-ag)" stroke-width="2.5" stroke-linecap="round"/></symbol>
   <symbol id="m-claude" viewBox="0 0 16 16"><path d="M8 8 14.8 8M8 8 13.37 11.1M8 8 11.45 13.98M8 8 8 14.3M8 8 4.6 13.89M8 8 2.72 11.05M8 8 1.1 8M8 8 2.54 4.85M8 8 4.65 2.2M8 8 8 1.8M8 8 11.45 2.02M8 8 13.54 4.8" stroke="#d97757" stroke-width="1.75" stroke-linecap="round"/></symbol>
 </svg>
@@ -422,16 +409,23 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
       <button id="pause-btn" class="pill"><svg aria-hidden="true"><use id="pause-use" href="#i-pause"/></svg><span id="pause-label">Pause All</span></button>
     </header>
     <div class="pop-body">
-      <ul id="rows" class="rows" aria-label="Sample provider usage"></ul>
+      <ul id="rows" class="rows" aria-label="Subscriptions"></ul>
       <section id="dry" hidden>
-        <p class="dry-head">Viewing this sends no prompts. Timers keep running. Kick Off Now skips the wait for one window.</p>
+        <p class="dry-head">Viewing this sends no prompts. Timers keep running.<span id="wait-help"></span></p>
         <ul id="dry-list" class="dry-list"></ul>
+      </section>
+      <section id="activity-panel" aria-label="Activity" hidden>
+        <ul id="act-list" class="act-list" aria-label="Events, newest first"></ul>
+        <div id="act-empty" class="empty" hidden>
+          <svg aria-hidden="true"><use href="#i-clock"/></svg>
+          <b>No activity yet</b>
+          <p>Subscription changes, kickoffs and pauses will appear here.</p>
+        </div>
       </section>
       <section id="settings-panel" aria-label="Settings" hidden>
         <h2 class="sec-title">General</h2>
         <div class="group">
           <div class="frow"><label for="login-sw">Open at Login</label><input id="login-sw" class="switch" type="checkbox" role="switch"></div>
-          <div class="frow"><label for="claude-sw">Track Claude usage via CodexBar web</label><input id="claude-sw" class="switch" type="checkbox" role="switch"></div>
           <div class="frow">
             <span id="grace-label">Grace period</span>
             <div class="grace">
@@ -471,7 +465,8 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
     <footer id="main-footer" class="pop-foot">
       <button id="refresh-btn" class="tb icon" aria-label="Refresh usage" title="Refresh usage"><svg aria-hidden="true"><use href="#i-refresh"/></svg></button>
       <button id="dry-btn" class="tb" title="See what will happen without sending a prompt" aria-controls="dry">Kickoff Preview</button>
-      <button id="activity-btn" class="tb">Activity</button>
+      <button id="activity-btn" class="tb" aria-controls="activity-panel">Activity</button>
+      <span id="activity-count" hidden></span>
       <span class="spacer"></span>
       <button id="settings-btn" class="tb" aria-controls="settings-panel"><svg aria-hidden="true"><use href="#i-gear"/></svg>Settings</button>
       <button id="quit-btn" class="tb" title="Quit Window Kicker and stop all checks">Quit</button>
@@ -487,7 +482,7 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
     <div class="menu-label" aria-hidden="true">Demo scenarios</div>
     <button role="menuitemradio" tabindex="-1" data-scenario="use"><svg class="check" aria-hidden="true"><use href="#i-check"/></svg>In use</button>
     <button role="menuitemradio" tabindex="-1" data-scenario="fresh"><svg class="check" aria-hidden="true"><use href="#i-check"/></svg>First launch</button>
-    <button role="menuitemradio" tabindex="-1" data-scenario="idle"><svg class="check" aria-hidden="true"><use href="#i-check"/></svg>Unused window</button>
+    <button role="menuitemradio" tabindex="-1" data-scenario="idle"><svg class="check" aria-hidden="true"><use href="#i-check"/></svg>Unused windows</button>
     <button role="menuitemradio" tabindex="-1" data-scenario="limits"><svg class="check" aria-hidden="true"><use href="#i-check"/></svg>Usage limits</button>
     <button role="menuitemradio" tabindex="-1" data-scenario="failure"><svg class="check" aria-hidden="true"><use href="#i-check"/></svg>Connection errors</button>
     <hr>
@@ -495,19 +490,6 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
     <button role="menuitem" tabindex="-1" data-action="reset"><svg class="check" aria-hidden="true"></svg>Reset Demo Data</button>
   </div>
 
-  <section id="win-activity" class="win" role="dialog" aria-labelledby="wa-title" tabindex="-1" hidden>
-    <div class="titlebar">
-      <div class="lights"><button class="l-close" aria-label="Close Activity"><svg aria-hidden="true"><use href="#i-x"/></svg></button><span class="l-min" aria-hidden="true"></span><span class="l-zoom" aria-hidden="true"></span></div>
-      <h2 id="wa-title">Window Kicker Activity</h2>
-    </div>
-    <div class="act-head"><h3>Demo activity</h3><span>Last 100 events</span></div>
-    <ul id="act-list" class="act-list" aria-label="Events, newest first"></ul>
-    <div id="act-empty" class="empty" hidden>
-      <svg aria-hidden="true"><use href="#i-clock"/></svg>
-      <b>No activity yet</b>
-      <p>Kickoffs, pauses and connection changes will appear here.</p>
-    </div>
-  </section>
 </div>
 
 <script>
@@ -516,18 +498,13 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const MIN = 6e4, HOUR = 36e5;
-  const IDS = ['codex', 'gemini', 'partners', 'claude'];
+  // Each switch owns one subscription. Model-specific limits stay inside that subscription.
   const META = {
-    codex: { title: 'Codex', kick: true, mark: 'm-codex', exe: 'codex' },
-    gemini: { title: 'Antigravity Gemini', kick: true, mark: 'm-gemini', exe: 'agy' },
-    partners: { title: 'Antigravity Claude/GPT', kick: false, mark: 'm-ag', exe: 'agy' },
-    claude: { title: 'Claude', kick: false, mark: 'm-claude', exe: 'codexbar' }
+    codex: { title: 'ChatGPT (Codex)', mark: 'm-codex', exe: 'codex' },
+    antigravity: { title: 'Antigravity', mark: 'm-ag', exe: 'agy' },
+    claude: { title: 'Claude', mark: 'm-claude' }
   };
-  const CONN = [
-    { src: 'codex', title: 'Codex', row: 'codex', mark: 'm-codex', exe: 'codex' },
-    { src: 'antigravity', title: 'Antigravity', row: 'gemini', mark: 'm-ag', exe: 'agy' },
-    { src: 'claude', title: 'Claude · CodexBar web', row: 'claude', mark: 'm-claude', exe: 'codexbar' }
-  ];
+  const IDS = Object.keys(META);
   const ISSUE = {
     missingTool: 'CLI not found', signIn: 'Sign-in needed', identity: 'Couldn’t verify account',
     invalidUsage: 'Unexpected quota data', unavailable: 'Couldn’t read usage', timeout: 'Check timed out',
@@ -544,6 +521,7 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
   const fWeek = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
   const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
   const local = (t, n = now()) => sameDay(t, n) ? fTime.format(t) : `${fDay.format(t)} at ${fTime.format(t)}`;
+  const kickoffTime = (t, n) => (sameDay(t, n) ? 'at ' : 'on ') + local(t, n);
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   function dur(t, n = now()) {
     const d = (t - n) / 1000;
@@ -590,42 +568,41 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
       log(at, id, 'Prompt accepted. Waiting for quota confirmation.');
       log(at + 15000, id, 'Window activation confirmed');
     };
-    const s = { name, paused: false, monitorClaude: true, bind: { codex: true, gemini: true }, grace: 10, checkedAt: t - 40000, view: 'rows', settingsFrom: 'rows', checking: false, rows: {}, activity };
-    s.power = 'default';
+    const s = {
+      name, paused: false, enabled: new Set(IDS), grace: 10, checkedAt: t - 40000,
+      view: 'rows', history: [], power: 'default', checking: false, expanded: false, rows: {}, activity
+    };
     const R = s.rows;
-    R.partners = row({ session: { rem: 1, reset: null }, issue: 'unsupportedModel' });
-    R.claude = row({ session: { rem: .86, reset: t + 3060e3 } });
     switch (name) {
       case 'use':
         R.codex = row({ session: { rem: .68, reset: t + 7980e3 }, lastKick: t - 10020e3 });
-        R.gemini = row({ session: { rem: 1, reset: null }, weekly: wk(.64, 190800), idleSince: t - 6 * MIN, lastKick: t - 5 * HOUR - 6 * MIN });
-        R.partners.session = { rem: .42, reset: t + 5640e3 };
-        log(t - 15 * HOUR, 'claude', 'Web monitoring on');
-        log(t - 15 * HOUR + 20e3, 'codex', 'Automatic kickoff on');
-        log(t - 15 * HOUR + 34e3, 'gemini', 'Automatic kickoff on');
-        log(t - 7 * HOUR, 'gemini', 'Check timed out', true);
-        log(t - 7 * HOUR + 300e3, 'gemini', 'Usage available again');
-        kicked('gemini', R.gemini.lastKick);
-        kicked('codex', t - 10020e3);
+        R.antigravity = row({ session: { rem: 1, reset: null }, weekly: wk(.64, 190800), idleSince: t - 6 * MIN, lastKick: t - 5 * HOUR - 6 * MIN });
+        R.claude = row({ session: { rem: .86, reset: t + 3060e3 }, lastKick: t - 5 * HOUR + 3060e3 });
+        IDS.forEach((id, i) => log(t - 15 * HOUR + i * 20000, id, 'Checks and kickoffs turned on'));
+        log(t - 7 * HOUR, 'antigravity', 'Check timed out', true);
+        log(t - 7 * HOUR + 300e3, 'antigravity', 'Usage available again');
+        for (const id of IDS) kicked(id, R[id].lastKick);
         break;
       case 'fresh':
-        s.bind = {}; s.monitorClaude = false;
+        s.enabled.clear();
         R.codex = row({ session: { rem: .68, reset: t + 7980e3 } });
-        R.gemini = row({ session: { rem: .42, reset: t + 13020e3 } });
+        R.antigravity = row({ session: { rem: .42, reset: t + 13020e3 } });
+        R.claude = row({ session: { rem: .86, reset: t + 3060e3 } });
         break;
       case 'idle':
-        R.codex = row({ session: { rem: .68, reset: t + 7980e3 } });
-        R.gemini = row({ session: { rem: 1, reset: null }, idleSince: t });
+        // Give each subscription an independent wait, with Claude first in line.
+        IDS.forEach((id, i) => {
+          R[id] = row({ session: { rem: 1, reset: null }, idleSince: t - i * 3 * MIN });
+        });
         break;
       case 'limits':
-        delete s.bind.codex;
         R.codex = row({});
-        R.gemini = row({ session: { rem: 0, reset: t + 13020e3 }, lastKick: t - 4980e3 });
+        R.antigravity = row({ session: { rem: 0, reset: t + 13020e3 }, lastKick: t - 4980e3 });
         R.claude = row({ session: { rem: .86, reset: t + 3060e3 }, weekly: wk(0) });
-        kicked('gemini', t - 4980e3);
+        kicked('antigravity', t - 4980e3);
         break;
       case 'failure': {
-        const problems = { codex: 'signIn', gemini: 'timeout', partners: 'timeout', claude: 'missingTool' };
+        const problems = { codex: 'signIn', antigravity: 'timeout', claude: 'unavailable' };
         for (const id of IDS) {
           R[id] = row({ weekly: null, issue: problems[id] });
           log(t - 120e3 + IDS.indexOf(id) * 1500, id, ISSUE[problems[id]], true);
@@ -633,14 +610,19 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
         break;
       }
     }
+    // The second Antigravity allowance is independent of Gemini and of a direct Claude plan.
+    if (!R.antigravity.issue) R.antigravity.other = {
+      session: { rem: .42, reset: t + 5640e3 }, weekly: wk(.76, 190800)
+    };
     activity.sort((a, b) => b.t - a.t);
     return s;
   }
 
-  const bindCount = () => IDS.filter(id => S.bind[id]).length;
   const unused = r => !!r.session && r.session.rem === 1 && r.session.reset == null;
-  const eligible = id => !!S.bind[id] && !S.paused && canEnable(id) && S.rows[id].weekly.rem > 0;
-  const canEnable = id => { const r = S.rows[id]; return META[id].kick && app.running && !r.issue && !!r.session && !!r.weekly; };
+  const eligible = id => {
+    const r = S.rows[id];
+    return app.running && S.enabled.has(id) && !S.paused && !r.issue && !!r.session && r.weekly?.rem > 0;
+  };
 
   // The timer, provider list and read-only preview use the same deadline.
   function kickoffAt(id) {
@@ -650,8 +632,8 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
   }
 
   function health() {
-    if (!app.running || S.paused || !bindCount()) return 'paused';
-    for (const id of IDS) if (S.bind[id] && S.rows[id].issue) return 'warning';
+    if (!app.running || S.paused || !S.enabled.size) return 'paused';
+    for (const id of S.enabled) if (S.rows[id].issue) return 'warning';
     return 'running';
   }
 
@@ -702,21 +684,26 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
     flash(id);
   }
 
+  function updateLimits(r, n) {
+    if (r.weekly?.reset && n >= r.weekly.reset) {
+      while (r.weekly.reset <= n) r.weekly.reset += 7 * 24 * HOUR;
+      r.weekly.rem = 1;
+    }
+    if (r.session?.reset && n >= r.session.reset) {
+      r.session = { rem: 1, reset: null };
+      S.checkedAt = n;
+    }
+  }
+
   function tick() {
-    if (app.running) {
+    if (app.running && S.enabled.size) {
       const n = now();
-      for (const id of IDS) {
+      for (const id of S.enabled) {
         const r = S.rows[id];
-        if (r.weekly && r.weekly.reset && n >= r.weekly.reset) {
-          while (r.weekly.reset <= n) r.weekly.reset += 7 * 24 * HOUR;
-          r.weekly.rem = 1;
-        }
-        if (r.session && r.session.reset && n >= r.session.reset) {
-          r.session = { rem: 1, reset: null };
-          r.idleSince = eligible(id) ? n : null;
-          S.checkedAt = n;
-        }
         if (r.awaiting && n >= r.awaiting) confirmWindow(id, n);
+        updateLimits(r, n);
+        if (r.other) updateLimits(r.other, n);
+        if (eligible(id) && unused(r) && !r.awaiting && r.idleSince == null) r.idleSince = n;
         const deadline = kickoffAt(id);
         if (deadline != null && n >= deadline) dispatch(id);
       }
@@ -728,86 +715,66 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
   function nextChange() {
     const n = now();
     let best = Infinity;
-    for (const id of IDS) {
+    for (const id of S.enabled) {
       const r = S.rows[id];
       if (r.sending) return null;
       if (r.awaiting) best = Math.min(best, r.awaiting);
       const deadline = kickoffAt(id);
       if (deadline != null) best = Math.min(best, deadline);
-      if (id === 'claude' && !S.monitorClaude) continue;
-      if (r.weekly && r.weekly.rem === 0) best = Math.min(best, r.weekly.reset);
-      else if (r.session && r.session.reset) best = Math.min(best, r.session.reset);
+      if (r.weekly?.rem === 0) best = Math.min(best, r.weekly.reset);
+      else if (r.session?.reset) best = Math.min(best, r.session.reset);
+      if (S.expanded && S.view === 'rows' && r.other?.session.reset) best = Math.min(best, r.other.session.reset);
     }
     return best === Infinity ? null : Math.max(best, n);
   }
 
   // ---------- Actions ----------
   function setEnabled(id, on) {
-    const r = S.rows[id];
     if (on) {
-      if (!canEnable(id)) return;
-      S.bind[id] = true;
-      if (unused(r)) r.idleSince = now();
+      S.enabled.add(id);
+      S.checkedAt = now();
     } else {
-      delete S.bind[id];
-      cancelPending(r);
+      S.enabled.delete(id);
+      cancelPending(S.rows[id]);
+      if (id === 'antigravity') S.expanded = false;
     }
-    record(on ? 'Automatic kickoff on' : 'Automatic kickoff off', id);
+    record(on ? 'Checks and kickoffs turned on' : 'Checks and kickoffs turned off', id);
     tick();
   }
 
   function setPaused(p) {
     S.paused = p;
-    for (const id of IDS) {
-      const r = S.rows[id];
-      if (p) cancelPending(r);
-      else if (eligible(id) && unused(r) && !r.awaiting) r.idleSince = now();
-    }
+    if (p) for (const id of S.enabled) cancelPending(S.rows[id]);
     record(p ? 'All kickoffs paused' : 'Kickoffs resumed');
     tick();
   }
 
-  function setClaude(on) {
-    S.monitorClaude = on;
-    record(on ? 'Web monitoring on' : 'Web monitoring off', 'claude');
-    render();
-  }
-
-  function readOnlyReason(id) {
-    return id === 'partners' ? 'No supported GPT model available' : 'CodexBar can’t send prompts';
-  }
-
   function dryText(id, n) {
     const v = view(id), r = v.r;
-    if (v.off) return 'Usage tracking is off. Enable it in Settings.';
+    if (v.off) return 'Off. No checks or kickoffs.';
     if (warnText(v)) return 'No kickoff. ' + warnText(v);
     if (v.weeklyOnly) return 'Weekly limit only. There’s no five-hour window to start.';
     if (v.capped) return 'Weekly limit reached. No kickoff until the quota resets.';
-    if (v.monitor) return 'Read only. ' + readOnlyReason(id) + '.';
     if (r.sending) return 'Checking that the window is still unused…';
     if (r.awaiting) return 'Prompt accepted. Waiting for the provider to confirm the window.';
-    if (!v.on) return 'Auto kickoff is off. Usage tracking continues.';
     if (S.paused) return 'Kickoffs are paused. Usage tracking continues.';
     if (r.session?.rem === 0) return 'At limit. Check again after the window resets.';
     const deadline = kickoffAt(id);
-    if (deadline != null) {
-      const name = id === 'gemini' ? 'Gemini' : v.m.title;
-      return `Auto kickoff in ${countdown(deadline, n)} at ${local(deadline, n)} if still unused. Using ${name} during the ${S.grace}-minute grace period cancels it.`;
-    }
+    if (deadline != null) return `Auto kickoff in ${countdown(deadline, n)} ${kickoffTime(deadline, n)}.`;
     if (r.confirmedAt && n - r.confirmedAt < MIN) return `Window confirmed. Active until ${local(r.session.reset, n)}.`;
     if (r.session?.reset) return `Window active until ${local(r.session.reset, n)}. No kickoff needed.`;
     return 'Waiting for a verified unused window.';
   }
 
   function refreshUsage() {
-    if (S.checking || !app.running) return;
+    if (S.checking || !app.running || !S.enabled.size) return;
     S.checking = true;
     const g = gen;
     render();
     setTimeout(() => {
       if (g !== gen) return;
       S.checking = false;
-      S.checkedAt = now();
+      if (S.enabled.size) S.refreshedAt = S.checkedAt = now();
       render();
     }, 1100);
   }
@@ -818,7 +785,7 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
     app.login = false;
     S = build(name);
     actVer++;
-    $('.pop-body').scrollTop = 0;
+    popBody.scrollTop = 0;
     tick();
   }
 
@@ -843,7 +810,7 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
     for (const id of IDS) cancelPending(S.rows[id]);
     closeMenu(false);
     closePop(false);
-    closeActivity(false);
+    S.history.length = 0;
     render();
     deskIcon.hidden = false;
     deskIcon.focus();
@@ -852,9 +819,7 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
   function launch() {
     app.running = true;
     deskIcon.hidden = true;
-    const n = now();
-    S.checkedAt = n;
-    for (const id of IDS) if (eligible(id) && unused(S.rows[id]) && !S.rows[id].awaiting) S.rows[id].idleSince = n;
+    S.checkedAt = now();
     tick();
     openPop(true);
   }
@@ -869,13 +834,12 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
     stage.style.height = `${vh / scale}px`;
     stage.style.transform = scale === 1 ? 'none' : `scale(${scale})`;
     if (app.open) placePop();
-    if (!activityWin.hidden) placeWin(activityWin);
     if (!menu.hidden) placeMenu();
   }
   const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
 
   // ---------- Popover ----------
-  const pop = $('#pop'), healthBtn = $('#health-btn'), deskIcon = $('#desk-icon');
+  const pop = $('#pop'), popBody = $('.pop-body'), healthBtn = $('#health-btn'), deskIcon = $('#desk-icon');
   let popTimer = 0;
   function placePop() {
     const sw = stage.clientWidth;
@@ -915,7 +879,6 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
 
   // ---------- Provider rows ----------
   function addKickButton(container, id) {
-    if (!META[id].kick) return null;
     const button = document.createElement('button');
     button.className = 'pill kick-now';
     button.textContent = 'Kick Off Now';
@@ -932,30 +895,30 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
     return button;
   }
 
-  const rowEls = {};
-  const rowsEl = $('#rows');
+  const rowsEl = $('#rows'), rowEls = {};
   for (const id of IDS) {
-    const m = META[id];
+    const m = META[id], ag = id === 'antigravity';
     const li = document.createElement('li');
     li.className = 'row';
+    li.dataset.subscription = id;
     li.innerHTML = `
       <svg class="mark" aria-hidden="true"><use href="#${m.mark}"/></svg>
       <div class="row-main">
         <div class="row-head">
           <h2 class="row-title">${m.title}</h2>
-          <span class="pct" title="Sample usage for ${m.title}"><span class="vh">Sample usage, </span><span class="value"></span></span>
-          ${m.kick
-            ? `<span class="ctl"><input type="checkbox" role="switch" class="switch" aria-label="${m.title} automatic kickoff"></span>`
-            : `<span class="ctl eye" role="img" aria-label="Read only" title="${readOnlyReason(id)}"><svg aria-hidden="true"><use href="#i-eye"/></svg></span>`}
+          ${ag
+            ? '<button class="pct models" aria-expanded="false" aria-controls="other-models" title="Show Antigravity model limits">Gemini · <span class="value"></span><svg aria-hidden="true"><use href="#i-down"/></svg></button>'
+            : '<span class="pct"><span class="value"></span></span>'}
+          <span class="ctl"><input type="checkbox" role="switch" class="switch" aria-label="${m.title} subscription" aria-describedby="note-${id} warn-${id}"></span>
         </div>
-        <div class="bar" role="progressbar" aria-label="${m.title} sample quota remaining" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+        <div class="bar" role="progressbar" aria-label="${ag ? 'Antigravity Gemini' : m.title} quota remaining" aria-valuemin="0" aria-valuemax="100"><i></i></div>
         <div class="decision">
           <div>
             <p class="reset"></p>
-            <p class="note" aria-live="polite"></p>
+            <p class="note" id="note-${id}" aria-live="polite"></p>
           </div>
         </div>
-        <p class="warn"><svg aria-hidden="true"><use href="#i-warn"/></svg><span></span></p>
+        <p class="warn" id="warn-${id}"><svg aria-hidden="true"><use href="#i-warn"/></svg><span></span></p>
       </div>`;
     rowsEl.append(li);
     const e = rowEls[id] = {
@@ -963,35 +926,47 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
       note: $('.note', li), warn: $('.warn', li), warnText: $('.warn span', li), ctl: $('.ctl', li), sw: $('.switch', li),
       kick: addKickButton($('.decision', li), id)
     };
-    if (e.sw) e.sw.addEventListener('change', () => setEnabled(id, e.sw.checked));
+    e.sw.addEventListener('change', () => setEnabled(id, e.sw.checked));
+    if (ag) {
+      e.other = document.createElement('div');
+      e.other.id = 'other-models';
+      e.other.className = 'other-models';
+      e.other.hidden = true;
+      e.other.innerHTML = `<div class="row-head"><b>Other models</b><span class="pct"></span></div>
+        <p class="reset"></p>
+        <p class="note">Claude and GPT share this Antigravity limit. Kickoffs use Gemini.</p>`;
+      $('.row-main', li).append(e.other);
+      e.pct.addEventListener('click', () => {
+        S.expanded = !S.expanded;
+        render();
+        if (S.expanded) e.other.scrollIntoView({ block: 'nearest' });
+      });
+    }
   }
 
   function view(id) {
     const r = S.rows[id], m = META[id];
-    const off = id === 'claude' && !S.monitorClaude;
+    const off = !S.enabled.has(id);
     const has = !off && !!(r.session || r.weekly);
     const weeklyOnly = has && !r.session && !!r.weekly;
     const capped = has && !!r.weekly && r.weekly.rem === 0;
     const win = !has ? null : capped ? r.weekly : (r.session || r.weekly);
-    return { r, m, off, has, weeklyOnly, capped, win, monitor: !m.kick, on: !!S.bind[id] };
+    return { r, m, off, has, weeklyOnly, capped, win };
   }
 
-  function noteText(id, v, n) {
+  function noteText(v, n) {
     const r = v.r;
+    if (v.off) return 'Off · No checks or kickoffs';
     if (r.sending) return 'Checking again before kickoff…';
     if (r.awaiting) return 'Waiting for the provider to confirm the window';
-    if (v.off) return 'Usage tracking off · Enable in Settings';
     if (!v.has) return r.issue ? '' : 'Checking usage…';
     const parts = [];
     if (v.weeklyOnly) parts.push('Weekly limit only · No five-hour kickoff');
     else if (v.capped) parts.push('Weekly limit reached');
-    else if (v.monitor) parts.push('Read only · ' + readOnlyReason(id));
-    else if (!v.on) parts.push('Auto kickoff off · Still tracking usage');
-    else if (S.paused) parts.push('Auto kickoff paused');
+    else if (S.paused) parts.push('Kickoffs paused');
     else if (r.confirmedAt && n - r.confirmedAt < MIN) parts.push('Window confirmed');
     else if (r.session.rem === 0) parts.push('Limit reached');
     else if (unused(r)) parts.push('Window unused');
-    else parts.push('Auto kickoff on');
     if (r.lastKick) parts.push(`Last kickoff ${ago(r.lastKick, n)}`);
     return parts.join(' · ');
   }
@@ -999,16 +974,15 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
   function warnText(v) {
     const i = v.r.issue;
     if (!i || v.off) return '';
-    if (i === 'unsupportedModel' && v.monitor) return '';
     if (i === 'accountChanged') return 'Account changed. Switch off, refresh, then re-enable.';
-    if (i === 'missingTool') return `${v.m.exe} missing. See Settings.`;
+    if (i === 'missingTool') return `${v.m.exe || 'Connection'} missing. See Settings.`;
     return ISSUE[i];
   }
 
   function resetHTML(id, v, n) {
     const w = v.win, deadline = kickoffAt(id);
     if (v.r.awaiting) return 'Prompt accepted';
-    if (deadline != null) return `Auto kickoff in <b>${countdown(deadline, n)}</b><span> · ${esc(local(deadline, n))}</span>`;
+    if (deadline != null) return `Auto kickoff in <b>${countdown(deadline, n)}</b> <span class="kick-time">${esc(kickoffTime(deadline, n))}</span>`;
     if (w.reset == null) return (!v.weeklyOnly && w.rem === 1) ? 'Window unused' : 'Reset time unavailable';
     if (w.reset <= n) return 'Waiting for updated usage';
     const active = !v.weeklyOnly && !v.capped && w.rem > 0;
@@ -1020,7 +994,7 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
 
   function renderRow(id, n) {
     const e = rowEls[id], v = view(id);
-    if (e.kick) e.kick.hidden = !canKickNow(id, n);
+    e.kick.hidden = !canKickNow(id, n);
     e.pct.hidden = !v.win;
     setText(e.value, v.win ? pct(v.win.rem) : '');
     e.pct.classList.toggle('low', !!v.win && v.win.rem === 0);
@@ -1030,26 +1004,30 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
       e.bar.setAttribute('aria-valuenow', String(Math.round(v.win.rem * 100)));
       e.bar.setAttribute('aria-valuetext', pct(v.win.rem));
       e.bar.classList.toggle('low', v.win.rem < .1);
-      e.bar.classList.toggle('mon', v.monitor || !v.on || S.paused);
+      e.bar.classList.toggle('mon', S.paused);
       setHTML(e.reset, resetHTML(id, v, n));
     }
-    const note = noteText(id, v, n);
+    const note = noteText(v, n);
     setText(e.note, note);
     e.note.hidden = !note;
     const warn = warnText(v);
     setText(e.warnText, warn);
     e.warn.hidden = !warn;
-    if (e.sw) {
-      e.sw.checked = v.on;
-      e.sw.disabled = !app.running || (!v.on && !canEnable(id));
-      e.ctl.title = v.on ? 'Turn off automatic kickoffs and keep tracking usage'
-        : v.weeklyOnly ? 'This account has no five-hour window.'
-        : !canEnable(id) ? 'Check this connection in Settings.'
-        : 'Start unused windows after the grace period';
+    e.sw.checked = !v.off;
+    e.ctl.title = v.off ? 'Turn on checks and automatic kickoffs' : 'Stop checks and kickoffs for this subscription';
+    e.li.title = !v.off && v.r.weekly ? `Weekly quota · ${pct(v.r.weekly.rem)}` : '';
+    if (e.other) {
+      const other = v.r.other;
+      e.other.hidden = !S.expanded || v.off || !other;
+      e.pct.setAttribute('aria-expanded', String(!e.other.hidden));
+      e.pct.title = e.other.hidden ? 'Show Antigravity model limits' : 'Hide other model limits';
+      if (!e.other.hidden) {
+        setText($('.pct', e.other), pct(other.session.rem));
+        const reset = other.session.reset;
+        setText($('.reset', e.other), reset ? `Resets in ${dur(reset, n)} · ${local(reset, n)}` : 'Window unused');
+        e.other.title = `Weekly quota · ${pct(other.weekly.rem)}`;
+      }
     }
-    if (!e.sw) e.ctl.hidden = v.off;
-    e.li.title = v.monitor ? (v.off ? 'Usage tracking is off' : readOnlyReason(id))
-      : v.r.weekly ? `Weekly quota · ${pct(v.r.weekly.rem)}` : '';
   }
 
   function flash(id) {
@@ -1075,14 +1053,14 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
   const clockEl = $('#clock'), healthUse = $('#health-use'), themeBtn = $('#theme-btn');
 
   function statusText(n) {
+    const count = S.enabled.size;
+    if (!count) return 'All subscriptions off';
     if (S.checking) return 'Checking usage…';
     const h = health();
     if (h === 'warning') return 'Needs attention';
     if (S.paused) return 'All kickoffs paused';
-    const c = bindCount();
-    if (!c) return 'Auto kickoffs off';
-    if (n - S.checkedAt < 3000) return 'Usage updated';
-    return `Auto kickoff · ${c} ${c === 1 ? 'provider' : 'providers'}`;
+    if (S.refreshedAt && n - S.refreshedAt < 3000) return 'Usage updated';
+    return count === 1 ? '1 subscription on' : `${count} subscriptions on`;
   }
 
   function clockText(n) {
@@ -1113,37 +1091,49 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
       setText(statusEl, statusText(n));
       pauseUse.setAttribute('href', S.paused ? '#i-play' : '#i-pause');
       setText(pauseLabel, S.paused ? 'Resume All' : 'Pause All');
-      pauseBtn.disabled = !S.paused && !bindCount();
-      const dry = S.view === 'dry', settings = S.view === 'settings', detail = dry || settings;
+      pauseBtn.disabled = !S.paused && !S.enabled.size;
+      const dry = S.view === 'dry', settings = S.view === 'settings', activity = S.view === 'activity';
+      const detail = S.view !== 'rows';
       $('.pop-head').classList.toggle('detail', detail);
-      setText($('#pop-title'), settings ? 'Settings' : dry ? 'Kickoff Preview' : 'Window Kicker');
+      popBody.classList.toggle('activity', activity);
+      if (activity) popBody.tabIndex = 0;
+      else popBody.removeAttribute('tabindex');
+      setText($('#pop-title'), pageTitles[S.view]);
       statusEl.hidden = pauseBtn.hidden = detail;
       backBtn.hidden = !detail;
       rowsEl.hidden = detail;
       $('#dry').hidden = !dry;
+      $('#activity-panel').hidden = !activity;
+      $('#activity-count').hidden = !activity;
+      $('#activity-btn').hidden = activity;
       $('#settings-panel').hidden = !settings;
       $('#settings-footer').hidden = !settings;
       $('#main-footer').hidden = settings;
-      if (dry) for (const id of IDS) {
-        const entry = dryEls[id];
-        // Announce changes in the decision without reading each second aloud.
-        entry.text.setAttribute('aria-live', kickoffAt(id) == null ? 'polite' : 'off');
-        setText(entry.text, dryText(id, n));
-        if (entry.kick) entry.kick.hidden = !canKickNow(id, n);
-      }
-      else if (!settings) for (const id of IDS) renderRow(id, n);
-      refreshBtn.hidden = dryBtn.hidden = dry;
-      refreshBtn.disabled = !!S.checking;
-      refreshBtn.title = `Refresh usage · Last checked ${ago(S.checkedAt, n)}`;
+      if (dry) {
+        let waiting = false;
+        for (const id of IDS) {
+          const entry = dryEls[id], scheduled = kickoffAt(id) != null;
+          // Announce changes in the decision without reading each second aloud.
+          entry.text.setAttribute('aria-live', scheduled ? 'off' : 'polite');
+          setText(entry.text, dryText(id, n));
+          entry.kick.hidden = !canKickNow(id, n);
+          if (scheduled) waiting = true;
+        }
+        setText($('#wait-help'), waiting
+          ? ` Using a window during the ${S.grace}-minute grace period cancels its kickoff. Kick Off Now skips the wait once.`
+          : '');
+      } else if (activity) renderActivity(n);
+      else if (settings) renderSettings();
+      else for (const id of IDS) renderRow(id, n);
+      refreshBtn.hidden = dryBtn.hidden = detail;
+      refreshBtn.disabled = S.checking || !S.enabled.size;
+      refreshBtn.title = S.enabled.size ? `Refresh usage · Last checked ${ago(S.checkedAt, n)}` : 'Turn on a subscription to refresh usage';
       refreshBtn.classList.toggle('spin', !!S.checking);
     }
-    renderSettings();
-    renderActivity(false, n);
   }
 
   // ---------- Settings ----------
-  const activityWin = $('#win-activity');
-  const loginSw = $('#login-sw'), claudeSw = $('#claude-sw'), slider = $('#grace'), graceOut = $('#grace-out');
+  const loginSw = $('#login-sw'), slider = $('#grace'), graceOut = $('#grace-out');
   const graceUp = $('#grace-up'), graceDown = $('#grace-down'), explain = $('#grace-explain'), checkBtn = $('#check-btn');
   const awakeSw = $('#awake-sw'), lidSw = $('#lid-sw'), powerStatus = $('#power-status'), awakeHelp = $('#awake-help');
   const powerLabels = {
@@ -1167,29 +1157,30 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
     render();
   });
   const connEls = {};
-  for (const c of CONN) {
-    const d = document.createElement('div');
+  for (const id of IDS) {
+    const c = META[id], d = document.createElement('div');
     d.className = 'conn';
-    d.innerHTML = `<svg class="mark" aria-hidden="true"><use href="#${c.mark}"/></svg><div><div class="conn-head"><b>${c.title}</b><span class="conn-status"></span></div><p class="conn-path" title="Simulated tool path">~/Demo/bin/${c.exe}</p><p class="conn-guide"></p></div>`;
+    const detail = c.exe ? '~/Demo/bin/' + c.exe : 'Sample subscription with simulated kickoffs';
+    d.innerHTML = `<svg class="mark" aria-hidden="true"><use href="#${c.mark}"/></svg><div><div class="conn-head"><b>${c.title}</b><span class="conn-status"></span></div><p class="${c.exe ? 'conn-path' : 'conn-guide'}">${detail}</p><p class="conn-guide recovery"></p></div>`;
     $('#conns').append(d);
-    connEls[c.src] = { status: $('.conn-status', d), path: $('.conn-path', d), guide: $('.conn-guide', d) };
+    connEls[id] = { status: $('.conn-status', d), path: $('p', d), guide: $('.recovery', d) };
   }
 
-  function guidance(src, issue) {
-    switch (issue) {
-      case 'missingTool':
-        return { codex: 'Install the Codex CLI and sign in with ChatGPT.', antigravity: 'Install the Antigravity CLI and sign in with your Google plan.', claude: 'Install CodexBar with its command-line tool to enable optional web monitoring.' }[src];
-      case 'accountChanged': return 'Switch off the kicker and refresh before enabling the new account.';
-      case 'unsupportedModel': return 'Your installed CLI doesn’t list the configured model. Usage stays visible.';
-      case 'signIn': case 'identity': case 'unavailable':
-        return { codex: 'Check your ChatGPT sign-in in the Codex CLI.', antigravity: 'Check your Google sign-in and subscription in Antigravity.', claude: 'Check the Claude web source in CodexBar. No Claude CLI is used.' }[src];
-      case 'timeout': case 'invalidUsage': return 'Check connectivity and the CLI version, then try again.';
-      default: return '';
-    }
+  function guidance(id, issue) {
+    if (!issue) return '';
+    if (id === 'claude') return 'Claude usage is unavailable. Check the connection and try again.';
+    if (issue === 'missingTool') return id === 'codex'
+      ? 'Install the Codex CLI and sign in with ChatGPT.'
+      : 'Install the Antigravity CLI and sign in with your Google plan.';
+    if (issue === 'accountChanged') return 'Switch the subscription off and verify the account before turning it on again.';
+    if (issue === 'unsupportedModel') return 'The installed CLI doesn’t list the configured model.';
+    if (issue === 'signIn' || issue === 'identity') return id === 'codex'
+      ? 'Check your ChatGPT sign-in in the Codex CLI.'
+      : 'Check your Google sign-in and subscription in Antigravity.';
+    return 'Check your connection and try again.';
   }
 
   function renderSettings() {
-    if (!app.open || S.view !== 'settings') return;
     awakeSw.checked = S.power !== 'default';
     lidSw.checked = S.power === 'closedLid';
     setText(powerStatus, powerLabels[S.power]);
@@ -1197,7 +1188,6 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
       ? 'Agents and window checks keep running until you quit.'
       : 'The screen can sleep while agents and window checks keep running.');
     loginSw.checked = app.login;
-    claudeSw.checked = S.monitorClaude;
     if (+slider.value !== S.grace) slider.value = S.grace;
     slider.style.setProperty('--p', `${(S.grace / 60) * 100}%`);
     slider.setAttribute('aria-valuetext', `${S.grace} ${S.grace === 1 ? 'minute' : 'minutes'}`);
@@ -1207,19 +1197,18 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
     setText(explain, S.grace === 0
       ? 'Start unused windows at the first check. Each kickoff uses a little quota.'
       : `Using a window within ${S.grace} ${S.grace === 1 ? 'minute' : 'minutes'} cancels its automatic kickoff. Each kickoff uses a little quota.`);
-    for (const c of CONN) {
-      const e = connEls[c.src], issue = S.rows[c.row].issue;
-      const status = S.checking ? 'Checking…'
-        : c.src === 'claude' && !S.monitorClaude ? 'Tracking off'
-        : issue ? ISSUE[issue] : 'Connected';
+    for (const id of IDS) {
+      const e = connEls[id], issue = S.rows[id].issue;
+      const off = !S.enabled.has(id);
+      const status = off ? 'Off' : S.checking ? 'Checking…' : issue ? ISSUE[issue] : 'Connected';
       setText(e.status, status);
-      e.status.classList.toggle('bad', !S.checking && !!issue && !(c.src === 'claude' && !S.monitorClaude));
-      e.path.hidden = issue === 'missingTool';
-      const g = guidance(c.src, issue);
-      setText(e.guide, g);
-      e.guide.hidden = !g;
+      e.status.classList.toggle('bad', !off && !S.checking && !!issue);
+      e.path.hidden = off || issue === 'missingTool';
+      const message = off ? '' : guidance(id, issue);
+      setText(e.guide, message);
+      e.guide.hidden = !message;
     }
-    checkBtn.disabled = !!S.checking;
+    checkBtn.disabled = S.checking || !S.enabled.size;
     checkBtn.classList.toggle('spin', !!S.checking);
   }
 
@@ -1227,12 +1216,10 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
     const minutes = clamp(Math.round(v), 0, 60);
     if (minutes === S.grace) return;
     S.grace = minutes;
-    const n = now();
-    for (const id of IDS) {
+    for (const id of S.enabled) {
       const r = S.rows[id];
       if (!unused(r) || r.awaiting) continue;
       cancelPending(r);
-      if (eligible(id)) r.idleSince = n;
     }
     tick();
   }
@@ -1240,7 +1227,6 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
   graceUp.addEventListener('click', () => setGrace(S.grace + 1));
   graceDown.addEventListener('click', () => setGrace(S.grace - 1));
   loginSw.addEventListener('change', () => { app.login = loginSw.checked; });
-  claudeSw.addEventListener('change', () => setClaude(claudeSw.checked));
   checkBtn.addEventListener('click', () => {
     refreshUsage();
     $('#conns').scrollIntoView({ block: 'nearest' });
@@ -1255,12 +1241,12 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
     if (sameDay(t, n - 864e5)) return 'Yesterday';
     return fDay.format(t);
   }
-  function renderActivity(force, n = now()) {
-    if (activityWin.hidden) return;
+  function renderActivity(n) {
     const stamp = new Date(n).toDateString();
-    if (!force && actDrawn === actVer && actDay === stamp) return;
+    if (actDrawn === actVer && actDay === stamp) return;
     actDrawn = actVer; actDay = stamp;
     const items = S.activity;
+    setText($('#activity-count'), items.length === 100 ? 'Latest 100 events' : `${items.length} ${items.length === 1 ? 'event' : 'events'}`);
     actEmpty.hidden = items.length > 0;
     actList.hidden = !items.length;
     let html = '', last = '';
@@ -1273,58 +1259,6 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
       a.fresh = false;
     }
     actList.innerHTML = html;
-  }
-
-  // ---------- Activity window ----------
-  function placeWin(w) {
-    const sw = stage.clientWidth, sh = stage.clientHeight;
-    const ww = w.offsetWidth;
-    if (w._x == null) {
-      w._x = Math.round(sw / 2 - ww / 2 - Math.min(170, sw * .1)) + 44;
-      w._y = 102;
-    }
-    w._x = clamp(w._x, 8, Math.max(8, sw - ww - 8));
-    w.style.maxHeight = `${Math.max(0, sh - 44)}px`;
-    w._y = clamp(w._y, 34, Math.max(34, sh - w.offsetHeight - 10));
-    w.style.left = `${w._x}px`;
-    w.style.top = `${w._y}px`;
-  }
-  function openActivity() {
-    closePop(false);
-    activityWin.hidden = false;
-    activityWin.classList.add('key');
-    renderActivity(true);
-    placeWin(activityWin);
-    render();
-    activityWin.focus({ preventScroll: true });
-  }
-  function closeActivity(refocus = true) {
-    if (activityWin.hidden) return;
-    activityWin.hidden = true;
-    if (refocus && app.running) {
-      openPop(false);
-      const target = S.view === 'settings' ? backBtn : $('#activity-btn');
-      target.focus({ preventScroll: true });
-    }
-  }
-  {
-    const w = activityWin;
-    $('.l-close', w).addEventListener('click', () => closeActivity());
-    const bar = $('.titlebar', w);
-    bar.addEventListener('pointerdown', e => {
-      if (e.button !== 0 || e.target.closest('button')) return;
-      const sx = e.clientX, sy = e.clientY, ox = w._x, oy = w._y;
-      bar.setPointerCapture(e.pointerId);
-      const move = ev => {
-        w._x = ox + (ev.clientX - sx) / scale;
-        w._y = oy + (ev.clientY - sy) / scale;
-        placeWin(w);
-      };
-      const up = () => { bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up); };
-      bar.addEventListener('pointermove', move);
-      bar.addEventListener('pointerup', up);
-      bar.addEventListener('pointercancel', up);
-    });
   }
 
   // ---------- Demo menu ----------
@@ -1388,24 +1322,27 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
   deskIcon.addEventListener('click', launch);
   pauseBtn.addEventListener('click', () => setPaused(!S.paused));
   refreshBtn.addEventListener('click', refreshUsage);
-  function openDetail(view) {
-    if (view === 'settings') S.settingsFrom = S.view;
-    S.view = view;
-    $('.pop-body').scrollTop = 0;
+  const pageTitles = { rows: 'Window Kicker', dry: 'Kickoff Preview', activity: 'Activity', settings: 'Settings' };
+  function openDetail(page, button) {
+    S.history.push({ view: S.view, scrollTop: popBody.scrollTop, button });
+    S.view = page;
     render();
+    popBody.scrollTop = 0;
     backBtn.focus({ preventScroll: true });
   }
   function goBack() {
-    const settings = S.view === 'settings';
-    S.view = settings ? S.settingsFrom : 'rows';
-    $('.pop-body').scrollTop = 0;
+    const previous = S.history.pop();
+    if (!previous) return;
+    S.view = previous.view;
     render();
-    (settings ? $('#settings-btn') : dryBtn).focus({ preventScroll: true });
+    popBody.scrollTop = previous.scrollTop;
+    previous.button.focus({ preventScroll: true });
   }
   backBtn.addEventListener('click', goBack);
-  dryBtn.addEventListener('click', () => openDetail('dry'));
-  $('#activity-btn').addEventListener('click', openActivity);
-  $('#settings-btn').addEventListener('click', () => openDetail('settings'));
+  for (const page of ['dry', 'activity', 'settings']) {
+    const button = $('#' + page + '-btn');
+    button.addEventListener('click', () => openDetail(page, button));
+  }
   $('#quit-btn').addEventListener('click', quit);
 
   document.addEventListener('pointerdown', e => {
@@ -1418,7 +1355,6 @@ button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
     if (!menu.hidden) { e.preventDefault(); closeMenu(true); return; }
     if (app.open && S.view !== 'rows') { e.preventDefault(); goBack(); return; }
     if (app.open) { e.preventDefault(); closePop(true); return; }
-    if (!activityWin.hidden) { e.preventDefault(); closeActivity(); }
   });
   document.addEventListener('focusin', e => {
     if (app.open && !pop.contains(e.target) && !menu.contains(e.target) && e.target !== healthBtn && e.target !== themeBtn && e.target !== document.body) closePop(false);

@@ -17,16 +17,18 @@ alongside the native scheduler for the same account.
   Claude has no execution path. Its optional monitor uses CodexBar web only.
 - `preview/window-kicker.html` is a standalone design preview. Keep its
   styles, icons and simulated data in the file so it works offline.
-  It opens with sample Codex and Gemini kickoffs enabled, keeps Antigravity
-  Claude/GPT read-only and simulates Open at Login. Native automation still
-  starts off. The native app requires an available GPT model before it can
-  enable kickoffs for the Antigravity Claude/GPT group.
-- HTML Settings and Kickoff Preview open inside the popover. Provider
-  switches control automatic kickoffs while usage tracking continues.
-  The preview reads the same live deadlines as the simulated scheduler.
+  The three sample subscriptions are ChatGPT (Codex), Antigravity and
+  Claude. Each switch controls checks and kickoffs together. Antigravity
+  uses Gemini for simulated kickoffs. Its other model limit has a separate
+  reset under the Gemini percentage. It is independent of direct Claude.
+- The HTML preview starts with all three switches on. Claude kickoffs and
+  Open at Login are simulated. Native automation still starts off, has no
+  direct Claude execution path and requires a supported GPT model to kick
+  off Antigravity's separate third-party window.
+- HTML Settings, Activity and Kickoff Preview share the popover and Back
+  navigation. Preview reads the simulated scheduler's live deadlines.
   Kick Off Now skips the remaining grace period for one eligible window,
-  rechecks it and simulates a prompt. The native Dry Check stays read-only
-  and the native app has no manual kickoff button.
+  rechecks it and simulates a prompt. The native Dry Check stays read-only.
 - The HTML Power switches simulate three states. The default allows sleep,
   the first keeps the Mac awake and the second includes the built-in display
   with the lid closed. No monitor or browser wake lock is required to try the

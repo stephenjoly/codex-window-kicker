@@ -15,23 +15,26 @@ browser. You can share that file on its own. The interactive mock-up uses
 sample data and works offline. It leaves your accounts, login items and
 installed app untouched.
 
-1. Look at **Antigravity Gemini**. Its five-hour window is unused, with
-   about four minutes left in the ten-minute grace period. On a live
-   account, using Gemini first would cancel that automatic kickoff.
-2. Open **Kickoff Preview** for a live explanation of each provider's next
-   action. Opening it leaves the timers alone. Choose **Kick Off Now** to
-   recheck an eligible window and skip the remaining wait just this once.
-3. After **Prompt accepted**, choose **Sample data → Skip to Next Change**
-   to see **Window confirmed**. Open **Activity** to see the two events.
-   Close Activity with the red button or Escape.
-4. Choose **Sample data → Reset Demo Data**. Toggle Gemini off and its
-   usage stays visible while the automatic kickoff stops. Rows with an eye
-   explain why they can only report usage.
-5. Open **Settings** in the popover to change the grace period or try the
-   Power controls. **Back** or Escape returns to the previous view.
+1. Each subscription has one switch. Turn **Claude** off to stop its
+   checks and kickoffs. **ChatGPT (Codex)** and **Antigravity** keep running.
+   Turn Claude back on to resume checking it.
+2. Click the **Gemini** percentage on the Antigravity row to see the
+   separate limit for other models. Both limits belong to Antigravity.
+   The standalone Claude subscription has its own window.
+3. Choose **Sample data → Unused windows**. Open **Kickoff Preview** to
+   compare the three countdowns without changing them. Click **Kick Off Now**
+   for Claude to recheck that window and skip its remaining wait once.
+4. After **Prompt accepted**, choose **Sample data → Skip to Next Change**
+   to see **Window confirmed**. Open **Activity** to see both events.
+5. Open **Settings** to change the grace period or try Power. Both
+   Settings and Activity stay inside the popover. **Back** or Escape
+   returns to the previous page.
 
-To try the automatic path, reset the demo and choose **Skip to Next Change**
-instead of **Kick Off Now**. The lightning bolt closes and reopens the popover.
+Claude kickoffs are simulated in this HTML preview. The native app currently
+supports Claude usage through the optional CodexBar web connection only.
+
+To try the automatic path, choose **Sample data → Reset Demo Data** and
+then **Skip to Next Change**. The lightning bolt closes and reopens the popover.
 The half-filled circle switches appearances. After **Quit**, click the app
 icon on the simulated desktop to reopen it.
 
