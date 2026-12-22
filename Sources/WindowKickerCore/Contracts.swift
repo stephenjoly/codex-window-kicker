@@ -89,10 +89,14 @@ public protocol QuotaReader: Sendable {
 public protocol QuotaGateway: QuotaReader {
     func readUsage(_ source: ProviderSource) async -> [ProviderReading]
     func send(_ reading: ProviderReading) async throws
+    func send(_ reading: ProviderReading, verifying schedule: KickSchedule) async throws
 }
 
 public extension QuotaGateway {
     func readUsage(_ source: ProviderSource) async -> [ProviderReading] { await read(source) }
+    func send(_ reading: ProviderReading, verifying schedule: KickSchedule) async throws {
+        try await send(reading)
+    }
 }
 
 public struct CLIRequest: Sendable {

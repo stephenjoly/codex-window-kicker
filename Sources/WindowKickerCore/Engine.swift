@@ -487,6 +487,7 @@ public final class WindowEngine {
             let account = bound ?? reading.accountID
             var schedule = account.map { state[id, $0] } ?? KickSchedule()
             if interrupted.contains(id) { schedule.interrupt() }
+            let previousTimer = schedule.geminiReset
             let previousConfirmation = schedule.lastConfirmedAt
             var decision: KickDecision = .blocked
             if row.issue == nil {
@@ -514,7 +515,10 @@ public final class WindowEngine {
                 : decision == .ready)
             if mode != .scheduled, bound != nil {
                 switch decision {
-                case .waiting, .ready:
+                case .checkingWindow, .waiting, .ready:
+                    // A consistent refresh cannot supply or displace the
+                    // second scheduled observation.
+                    if previousTimer?.kind == .checking, previousTimer?.tracks(reading) == true { break }
                     // A manual read can end an active window, but it cannot
                     // start a new countdown or restore a lost qualification.
                     if case .waiting = prior?.decision,
@@ -544,7 +548,12 @@ public final class WindowEngine {
                 }
                 if eligible && !shouldSend {
                     switch decision {
-                    case .waiting(let date), .cooldown(let date): deadline = min(deadline, date)
+                    case .checkingWindow(let date), .waiting(let date), .cooldown(let date):
+                        deadline = min(deadline, date)
+                    case .awaitingConfirmation:
+                        if let timer = schedule.geminiReset, timer.kind == .checking || timer.kind == .other {
+                            deadline = min(deadline, timer.recheck)
+                        }
                     default: break
                     }
                 }
@@ -570,12 +579,13 @@ public final class WindowEngine {
         guard kickoffsEnabled(id.source), current(id.source, request), state.bindings[id] == account,
               reading.accountID == account, id == id.source.primary,
               id != .claude || isDemoClaude(reading) else { return }
+        let verified = state[id, account]
         state[id, account].beginAttempt(at: clock())
         record(early ? "Kick Off Now requested. Checking the window again." : "Checking again before kickoff", id)
         guard persist() else { return }
         rows[id]?.sending = true
         var failure: ProviderIssue?
-        do { try await gateway.send(reading) }
+        do { try await gateway.send(reading, verifying: verified) }
         catch { failure = (error as? ProviderIssue) ?? .unconfirmed }
         guard current(id.source, request) else { return }
         state[id, account].finishAttempt(at: clock(), issue: failure)
@@ -593,6 +603,7 @@ public final class WindowEngine {
         switch decision {
         case .blocked: return "No verified window"
         case .active: return "Window active"
+        case .checkingWindow: return "Checking window…"
         case .weeklyOnly: return "Weekly limit only"
         case .exhausted: return "At limit"
         case .waiting: return "Would wait for grace period"

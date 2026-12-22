@@ -91,10 +91,17 @@ deadline, whichever comes first. Pause All allows usage checks to continue.
    a prompt. Fully available Codex with no reset or a fresh sliding reset
    around five hours is a candidate. A newly appearing deadline during
    grace or a fixed deadline across distinct polls indicates activity even
-   if Codex rounds usage to zero. For Antigravity the five-hour bucket
-   must be completely full with no reset time. A full bucket with the
-   exact Unix epoch sentinel also has no reset time. Other expired dates
-   remain blocked. A future Antigravity reset counts as active even at 100%.
+   if Codex rounds usage to zero.
+
+   A full Gemini five-hour allowance with no reset (including the exact
+   Unix epoch sentinel) follows the usual grace period. Other expired
+   resets remain blocked. For a full allowance reporting a reset within
+   60 seconds of five hours away, schedule a second observation a minute
+   later. Both readings must meet that condition, be 45–90 seconds apart
+   and advance the reset by the elapsed time within 10 seconds. Count
+   grace from the first reading. Even zero grace requires verification.
+   Subsequent checks must keep tracking the clock. A fixed deadline or
+   any consumption stops the wait.
 3. Each scheduled observation must still qualify. Errors, account changes,
    active usage, a gap longer than six minutes, clock rollback or interrupted
    scheduling discard the previous grace period. Refresh and the core dry
@@ -107,13 +114,17 @@ deadline, whichever comes first. Pause All allows usage checks to continue.
    It cannot override a limit, a pause, a stale reading or a pending attempt.
 4. Before dispatch, save the attempt to disk. Failure to save stops further
    automation. The gateway repeats the account, model and quota checks
-   immediately before sending one restricted prompt. A definite preflight
+   immediately before sending one restricted prompt. For moving Gemini
+   resets the gateway checks a copy of the verified schedule against the
+   fresh reading. A lone timestamp cannot qualify. A definite preflight
    failure waits at least 15 minutes. After a possible submission, a crash,
    timeout or unexpected reply blocks a second attempt for the protected
    window, at least five hours.
 5. Only an exact `pong` response records a successful kickoff. A later
    observation of active usage in that window records activation. The first
    confirmation check is scheduled about 15 seconds after dispatch.
+   Gemini requires consumption or two post-dispatch observations of a
+   newly fixed reset. A moving timestamp leaves confirmation pending.
    Activation can also reflect the user's own activity. It cannot prove
    which prompt started the provider's timer.
 

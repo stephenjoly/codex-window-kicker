@@ -20,6 +20,7 @@ struct AllowanceMeter: View {
     private var marker: Double? { value.timeRemaining(at: now) }
 
     private var deadline: String {
+        if let status = value.resetStatus { return status }
         guard let reset else { return "No reset time" }
         return reset > now ? "Resets in " + Presentation.duration(reset, now: now) : "Reset pending"
     }

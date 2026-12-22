@@ -64,10 +64,11 @@ public struct LiveGateway: QuotaGateway {
                 let login = try await run(source, ["login", "--status"])
                 let identity = try Self.loginIdentity(login)
                 let usage = try await run(source, ["usage", "--json"])
+                let observedAt = Date()
                 let models = includeModels ? try await run(source, ["models"]) : Data()
                 // Detect account changes during the multi-command observation.
                 guard try Self.loginIdentity(try await run(source, ["login", "--status"])) == identity else { throw ProviderIssue.accountChanged }
-                return try Self.antigravity(usage, models: models, identity: identity, at: now)
+                return try Self.antigravity(usage, models: models, identity: identity, at: observedAt)
             case .claude:
                 return [try Self.claude(try await run(source, ["usage", "--provider", "claude", "--source", "web", "--format", "json", "--json-only"]), at: now)]
             }
@@ -77,7 +78,10 @@ public struct LiveGateway: QuotaGateway {
         }
     }
     public func send(_ reading: ProviderReading) async throws {
-        guard reading.provider != .claude else { throw ProviderIssue.unsupportedModel }
+        try await send(reading, verifying: KickSchedule())
+    }
+    public func send(_ reading: ProviderReading, verifying schedule: KickSchedule) async throws {
+        guard reading.provider == .codex || reading.provider == .gemini else { throw ProviderIssue.unsupportedModel }
         if let issue = reading.issue { throw issue }
         guard let identity = reading.accountID else { throw ProviderIssue.identity }
         guard let model = reading.model, reading.provider.allows(model: model) else { throw ProviderIssue.unsupportedModel }
@@ -90,6 +94,13 @@ public struct LiveGateway: QuotaGateway {
         // Someone may have started using the window between the poll and dispatch.
         // Recheck the full eligibility policy, without advancing the durable timer.
         var guardCheck = KickSchedule()
+        if reading.provider == .gemini, reading.session?.resetsAt != nil {
+            guard schedule.verifiedMovement(for: reading), current.session?.resetsAt != nil,
+                  (0...300).contains(Date().timeIntervalSince(reading.observedAt)) else {
+                throw ProviderIssue.rejected
+            }
+            guardCheck = schedule
+        }
         guard guardCheck.evaluate(current, now: Date(), graceMinutes: 0) == .ready else {
             throw ProviderIssue.rejected
         }

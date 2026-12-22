@@ -16,11 +16,16 @@ Check for **Gemini kickoffs on** beside **Pause All** and open
 **Kickoff Preview**. The switch in the separate usage viewer only reads
 limits. A waveform menu icon means the app is monitoring only.
 
-**Timer running** means Gemini already reports a future reset, even if
-100% remains. Window Kicker checks again after the reset. Once the
-window is verified unused, **Auto kickoff in…** counts down the grace
-period. **Kick Off Now** can skip the remaining wait once. **Activity**
-records the prompt response and subsequent window confirmation separately.
+Gemini can show 100% with a reset five hours from every check.
+**Checking window…** means Window Kicker is comparing two readings about
+a minute apart. A fixed reset means the timer is running. If the reset
+moves with the clock, **Window unused** replaces the reset countdown and
+**Auto kickoff in…** shows the remaining grace period. The minute spent
+checking counts toward that wait, even with grace set to zero.
+
+**Kick Off Now** can skip the remaining wait once verification succeeds.
+**Activity** records the prompt response and subsequent window confirmation
+separately. A moving reset alone never confirms a kickoff.
 
 ## See your real limits without sending prompts
 

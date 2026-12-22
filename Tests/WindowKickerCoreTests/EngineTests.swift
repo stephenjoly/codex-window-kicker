@@ -214,10 +214,14 @@ struct EngineTests {
         #expect(engine.monitorsOnly(.codex) && !engine.kickoffsEnabled(.codex))
         #expect(engine.kickoffsEnabled(.antigravity) && !engine.isSubscribed(.claude))
         #expect(store.state.bindings == [.gemini: f.account])
+        #expect(engine.rows[.gemini]?.decision == .checkingWindow(recheckAt: f.now.addingTimeInterval(60)))
+        #expect(!engine.canKickNow(.gemini))
+        f.advance(60)
+        await engine.check(.scheduled)
         #expect(engine.rows[.gemini]?.decision == .active)
         #expect(SubscriptionStatus(.antigravity, engine: engine, now: f.now).detail?.contains("Timer running") == true)
         await engine.kickNow(.gemini)
-        f.advance(17990)
+        f.advance(17930)
         await engine.check(.scheduled)
         #expect(engine.nextChecks[.antigravity] == f.now.addingTimeInterval(11))
         f.advance(11)
@@ -241,6 +245,62 @@ struct EngineTests {
         await engine.check(.scheduled)
         #expect(engine.schedule(for: .gemini)?.lastConfirmedAt == f.now)
         #expect(f.sent == [.gemini] && !f.reads.contains(.claude))
+    }
+
+    @Test func geminiManualChecksNeverVerifyMovementAndPauseRestartsGrace() async throws {
+        let f = Fixture(), e = try f.engine()
+        e.setEnabled(true, for: .gemini)
+        let first = f.now
+        func read(_ mode: CheckMode, after seconds: Double) async {
+            f.advance(seconds)
+            f.reset = f.now.addingTimeInterval(18000)
+            await e.check(mode)
+        }
+        await read(.scheduled, after: 0)
+        #expect(e.nextChecks[.antigravity] == first.addingTimeInterval(60))
+        let status = SubscriptionStatus(.antigravity, engine: e, now: f.now)
+        #expect(status.headline == "Checking window…" && !status.canKick)
+        #expect(status.preview == status.headline && status.quota?.resetsAt == nil)
+        await read(.refresh, after: 55)
+        await read(.dryCheck, after: 1)
+        #expect(!e.canKickNow(.gemini) && f.sent.isEmpty)
+        await read(.scheduled, after: 4)
+        #expect(e.rows[.gemini]?.decision == .waiting(until: first.addingTimeInterval(600)))
+        e.setPaused(true)
+        await read(.scheduled, after: 0)
+        e.setPaused(false)
+        await read(.scheduled, after: 0)
+        #expect(!e.canKickNow(.gemini) && f.sent.isEmpty)
+        await read(.scheduled, after: 60)
+        #expect(e.rows[.gemini]?.decision == .waiting(until: first.addingTimeInterval(660)))
+        #expect(e.canKickNow(.gemini))
+        await read(.scheduled, after: 300)
+        f.remaining = 0.99
+        await read(.scheduled, after: 240)
+        #expect(e.rows[.gemini]?.decision == .active && f.sent.isEmpty)
+    }
+
+    @Test func geminiZeroGraceStillWaitsAndCannotConfirmFromSlidingResets() async throws {
+        let f = Fixture(), e = try f.engine()
+        e.setGraceMinutes(0)
+        e.setEnabled(true, for: .gemini)
+        for seconds in [0.0, 56, 15, 60, 300] {
+            f.advance(seconds)
+            f.reset = f.now.addingTimeInterval(18000)
+            await e.check(.scheduled)
+            if seconds == 0 {
+                await e.kickNow(.gemini)
+                #expect(f.sent.isEmpty)
+            } else {
+                #expect(f.sent == [.gemini])
+                #expect(e.rows[.gemini]?.decision == .awaitingConfirmation)
+                #expect(e.schedule(for: .gemini)?.lastConfirmedAt == nil)
+            }
+        }
+        f.advance(60)
+        await e.check(.scheduled)
+        #expect(e.schedule(for: .gemini)?.lastConfirmedAt == f.now)
+        #expect(f.sent == [.gemini])
     }
 
     @Test func aMonitoringSwitchCannotBecomeAnAutomaticSenderOnRelaunch() async throws {

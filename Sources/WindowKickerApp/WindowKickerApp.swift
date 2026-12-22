@@ -89,7 +89,11 @@ private struct InstalledGateway: QuotaGateway {
     }
 
     func send(_ reading: ProviderReading) async throws {
-        try await LiveGateway(paths: Self.paths(), runner: LocalCLI()).send(reading)
+        try await send(reading, verifying: KickSchedule())
+    }
+
+    func send(_ reading: ProviderReading, verifying schedule: KickSchedule) async throws {
+        try await LiveGateway(paths: Self.paths(), runner: LocalCLI()).send(reading, verifying: schedule)
     }
 }
 

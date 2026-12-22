@@ -6,6 +6,13 @@ public struct UsageDetails: Sendable, Equatable {
         public enum Period: Sendable { case session, weekly }
         public let id: Period
         public let window: QuotaWindow
+        public let resetStatus: String?
+
+        init(id: Period, window: QuotaWindow, resetStatus: String? = nil) {
+            self.id = id
+            self.window = window
+            self.resetStatus = resetStatus
+        }
 
         public var label: String { id == .session ? "5-hour" : "Weekly" }
 
@@ -32,7 +39,13 @@ public struct UsageDetails: Sendable, Equatable {
             return
         }
         var result: [Allowance] = []
-        if let session = reading.session { result.append(Allowance(id: .session, window: session)) }
+        if let session = reading.session {
+            // Keep the actual reported timestamp in ProviderReading for the
+            // next comparison. Only the display drops the provisional date.
+            let status = row.geminiResetStatus
+            let window = status == nil ? session : QuotaWindow(remaining: session.remaining, resetsAt: nil)
+            result.append(Allowance(id: .session, window: window, resetStatus: status))
+        }
         if let weekly = reading.weekly { result.append(Allowance(id: .weekly, window: weekly)) }
         guard !result.isEmpty, result.allSatisfy({ (0...1).contains($0.window.remaining) }) else {
             allowances = []
@@ -43,5 +56,17 @@ public struct UsageDetails: Sendable, Equatable {
         allowances = result
         updatedAt = reading.observedAt
         issue = row.issue
+    }
+}
+
+extension ProviderStatus {
+    var geminiResetStatus: String? {
+        guard reading?.provider == .gemini, reading?.session?.remaining == 1 else { return nil }
+        switch decision {
+        case .checkingWindow: return "Checking window…"
+        case .waiting, .ready: return "Window unused"
+        case .awaitingConfirmation: return "Confirming window…"
+        default: return nil
+        }
     }
 }

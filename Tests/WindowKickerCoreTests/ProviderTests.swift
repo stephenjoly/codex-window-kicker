@@ -147,6 +147,48 @@ struct ProviderTests {
         await #expect(throws: ProviderIssue.rejected) { try await gateway.send(reading) }
         #expect(await transport.captured().count == 4)
     }
+    @Test func agyPreflightRequiresVerifiedAndContinuingMovement() async throws {
+        let identity = "synthetic@example.invalid"
+        let login = "Signed in as " + identity
+        let now = Date()
+        func usage(at date: Date) -> String {
+            let stamp = ISO8601DateFormatter().string(from: date.addingTimeInterval(18000))
+            return Self.usage.replacingOccurrences(of: #""id":"gemini-5h""#,
+                with: #""id":"gemini-5h","reset_time":"\#(stamp)""#)
+        }
+        func sample(_ offset: Double) throws -> ProviderReading {
+            let time = now.addingTimeInterval(offset)
+            return try LiveGateway.antigravity(Data(usage(at: time).utf8), models: Data(Self.models.utf8),
+                                                identity: identity, at: time)[0]
+        }
+
+        let first = try sample(-68), last = try sample(-8)
+        var verified = KickSchedule()
+        _ = verified.evaluate(first, now: first.observedAt, graceMinutes: 0)
+        #expect(verified.evaluate(last, now: last.observedAt, graceMinutes: 0) == .ready)
+        let moving = usage(at: now)
+        let consumed = moving.replacingOccurrences(of: #""remaining_fraction":1"#, with: #""remaining_fraction":0.999"#)
+        let exhausted = moving.replacingOccurrences(of: #""remaining_fraction":0.8"#, with: #""remaining_fraction":0"#)
+        for (proof, fresh, allowed) in [(verified, moving, true), (KickSchedule(), moving, false),
+                                        (verified, usage(at: last.observedAt), false), (verified, Self.usage, false),
+                                        (verified, usage(at: now.addingTimeInterval(30)), false),
+                                        (verified, consumed, false), (verified, exhausted, false)] {
+            let cli = FixtureCLI([login, fresh, Self.models, login, #"{"status":"SUCCESS","response":"pong"}"#])
+            let gateway = LiveGateway(paths: [.antigravity: URL(fileURLWithPath: "/synthetic/agy")], runner: cli)
+            if allowed {
+                try await gateway.send(last, verifying: proof)
+            } else {
+                await #expect(throws: ProviderIssue.rejected) { try await gateway.send(last, verifying: proof) }
+            }
+            let requests = await cli.captured()
+            #expect(requests.count == (allowed ? 5 : 4))
+            if allowed {
+                let args = try #require(requests.last?.arguments)
+                #expect(args.contains("gemini-4-hydrogen-low") && args.contains("Reply exactly: pong"))
+                #expect(args.contains { $0.contains(#""useG1Credits":false"#) })
+            }
+        }
+    }
     @Test func ambiguousIdentityBlocked() {
         #expect(throws: ProviderIssue.identity) { try LiveGateway.loginIdentity(Data("a@example.invalid b@example.invalid".utf8)) }
         #expect(throws: ProviderIssue.signIn) { try LiveGateway.loginIdentity(Data("Not signed in".utf8)) }

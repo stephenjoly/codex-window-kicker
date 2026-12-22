@@ -25,8 +25,7 @@ public struct SubscriptionStatus {
         on = enabled
         canKick = engine.canKickNow(id)
         issue = row.issue
-        quota = enabled && !row.isStale && (row.issue == nil || row.issue == .unsupportedModel)
-            ? (weekly ? usage?.weekly : usage?.session) : nil
+        quota = enabled ? UsageDetails(row).allowances.first(where: { $0.id == (weekly ? .weekly : .session) })?.window : nil
 
         let title: String
         var subtitle: String?
@@ -53,6 +52,8 @@ public struct SubscriptionStatus {
             else { title = "Off · No checks or kickoffs" }
         } else if engine.connecting.contains(source) {
             title = "Checking your subscription…"
+        } else if case .checkingWindow = row.decision {
+            title = "Checking window…"
         } else if case .awaitingConfirmation = row.decision {
             let accepted = schedule?.lastKickoffAt.map { $0 >= (schedule?.lastAttemptAt ?? .distantFuture) } ?? false
             title = accepted ? "Prompt accepted" : "Delivery uncertain"
@@ -60,11 +61,11 @@ public struct SubscriptionStatus {
         } else if case .waiting(let date) = row.decision, engine.kickoffsEnabled(source) {
             if date > now {
                 title = "Auto kickoff in \(Presentation.countdown(date, now: now)) \(Presentation.kickoffTime(date, now: now))"
-                explanation = title + "."
+                explanation = (id == .gemini ? "Window unused. " : "") + title + "."
             } else {
                 title = "Checking again before kickoff…"
             }
-            subtitle = ["Window unused", history].compactMap { $0 }.joined(separator: " · ")
+            subtitle = id == .gemini ? history : ["Window unused", history].compactMap { $0 }.joined(separator: " · ")
         } else if case .cooldown(let date) = row.decision {
             title = "Retry allowed \(Presentation.kickoffTime(date, now: now))"
             subtitle = "Waiting before another attempt"

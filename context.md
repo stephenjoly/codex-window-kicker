@@ -36,6 +36,10 @@ scheduler per subscription.
 - Show both session and weekly allowances when available. The line on
   each meter represents remaining time at even usage. A missing reset
   alone does not establish that a window is unused.
+- At 100% Gemini can return a reset five hours from each observation.
+  Verify movement with two scheduled samples about a minute apart.
+  Count that minute toward grace. Recheck movement before sending and
+  never use a moving deadline to confirm activation.
 - Live Claude is optional CodexBar web usage only. Only the isolated
   demo simulates Claude kickoffs. Never invoke a Claude CLI.
 - Refresh and dry checks never send prompts. Kickoff Preview reads the
