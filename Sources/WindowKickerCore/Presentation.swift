@@ -1,5 +1,15 @@
 import Foundation
 
+public extension ProviderSource {
+    var title: String {
+        switch self {
+        case .codex: "ChatGPT (Codex)"
+        case .antigravity: "Antigravity"
+        case .claude: "Claude"
+        }
+    }
+}
+
 public extension ProviderID {
     var title: String {
         switch self {
@@ -12,6 +22,20 @@ public extension ProviderID {
 }
 
 public enum Presentation {
+    public static func countdown(_ date: Date, now: Date) -> String {
+        let interval = date.timeIntervalSince(now)
+        guard interval.isFinite, interval > 0 else { return "now" }
+        guard interval <= 3600 else { return duration(date, now: now) }
+        let seconds = Int(ceil(interval))
+        if seconds < 60 { return "\(seconds)s" }
+        return String(format: "%dm %02ds", seconds / 60, seconds % 60)
+    }
+
+    public static func kickoffTime(_ date: Date, now: Date) -> String {
+        let prefix = Calendar.current.isDate(date, inSameDayAs: now) ? "at " : "on "
+        return prefix + localTime(date, now: now)
+    }
+
     public static func remaining(_ fraction: Double) -> String {
         guard fraction.isFinite && (0...1).contains(fraction) else { return "Unknown" }
         if fraction > 0 && fraction < 0.01 { return "<1% left" }

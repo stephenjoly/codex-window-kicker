@@ -49,7 +49,9 @@ fi
 # Run outside the checkout. The fixture app exports the same views shown by the menu bar.
 (cd "$work" && './Window Kicker Demo.app/Contents/MacOS/WindowKicker' --render-previews "$work/previews")
 for scheme in light dark; do
-  for screen in popover-normal popover-fresh popover-limits popover-idle popover-failure paused dry-check settings settings-connections activity; do
+  for screen in popover-normal popover-fresh popover-limits popover-idle popover-failure paused \
+                kickoff-preview prompt-accepted window-confirmed activity claude-activity empty-activity \
+                settings settings-connections power-awake power-lid antigravity-limits claude-off; do
     [[ -s "$work/previews/$scheme/$screen.png" ]] || { print -u2 "Missing $scheme/$screen"; exit 1; }
   done
 done

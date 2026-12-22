@@ -6,33 +6,59 @@ import WindowKickerCore
 /// constructs only the in-memory demo and never touches a real account.
 @MainActor
 enum PreviewExport {
-    enum ExportError: Error { case noDemo, noImage }
+    enum ExportError: Error { case noDemo, noImage, invalidState }
 
     static func run(model: AppModel, directory: URL) async throws {
         guard model.demo else { throw ExportError.noDemo }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        for scenario in DemoScenario.allCases {
-            for (name, scheme) in [("light", ColorScheme.light), ("dark", .dark)] {
+        for (name, scheme) in [("light", ColorScheme.light), ("dark", .dark)] {
+            let base = directory.appending(path: name, directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+            for scenario in DemoScenario.allCases {
                 model.select(scenario)
-                guard let engine = model.engine else { throw ExportError.noDemo }
+                guard let engine = model.engine, engine.isDemo, let session = model.demoSession else {
+                    throw ExportError.noDemo
+                }
                 await engine.check(.scheduled)
-                let base = directory.appending(path: name, directoryHint: .isDirectory)
-                try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
-                let menu = KickerPopover(engine: engine, model: model)
-                try await capture(menu, scheme, base.appending(path: "popover-\(scenario).png"))
-                if scenario == .normal {
-                    try await capture(SettingsView(engine: engine, model: model), scheme, base.appending(path: "settings.png"))
-                    try await capture(ActivityView(engine: engine, demo: true).frame(width: 510, height: 410),
-                                      scheme, base.appending(path: "activity.png"))
-                    await engine.check(.dryCheck)
-                    model.showDryCheck = true
-                    try await capture(menu, scheme, base.appending(path: "dry-check.png"))
-                    model.showDryCheck = false
+                func show(_ file: String, _ page: KickerPage = .home, expanded: Bool = false) async throws {
+                    let menu = KickerPopover(engine: engine, model: model, page: page, expanded: expanded)
+                    try await capture(menu, scheme, base.appending(path: file + ".png"))
+                }
+                try await show("popover-\(scenario)")
+                if CommandLine.arguments.contains("--key-screen-only") { return }
+                switch scenario {
+                case .normal:
+                    guard engine.canKickNow(.gemini), engine.subscriptions.count == 3 else { throw ExportError.invalidState }
+                    try await show("antigravity-limits", expanded: true)
+                    try await show("activity", .activity)
+                    try await show("settings", .settings)
+                    model.setPower(.awake)
+                    try await show("power-awake", .settings)
+                    model.setPower(.display)
+                    try await show("power-lid", .settings)
+                    model.setPower(.normal)
+                    engine.setEnabled(false, for: .claude)
+                    try await show("claude-off")
                     engine.setPaused(true)
-                    try await capture(menu, scheme, base.appending(path: "paused.png"))
-                } else if scenario == .failure {
-                    try await capture(SettingsView(engine: engine, model: model), scheme,
-                                      base.appending(path: "settings-connections.png"))
+                    try await show("paused")
+                case .fresh:
+                    guard engine.state.activity.isEmpty, engine.subscriptions.isEmpty else { throw ExportError.invalidState }
+                    try await show("empty-activity", .activity)
+                case .idle:
+                    guard engine.subscriptions.allSatisfy({ engine.canKickNow($0.primary) }) else {
+                        throw ExportError.invalidState
+                    }
+                    try await show("kickoff-preview", .preview)
+                    await engine.kickNow(.claude)
+                    guard engine.rows[.claude]?.decision == .awaitingConfirmation else { throw ExportError.invalidState }
+                    try await show("prompt-accepted", .preview)
+                    await session.skipToNextChange()
+                    guard engine.schedule(for: .claude)?.lastConfirmedAt != nil else { throw ExportError.invalidState }
+                    try await show("window-confirmed", .preview)
+                    try await show("claude-activity", .activity)
+                case .failure:
+                    try await show("settings-connections", .settings)
+                case .limits: break
                 }
             }
         }
@@ -41,7 +67,7 @@ enum PreviewExport {
     static func capture<Content: View>(_ content: Content, _ scheme: ColorScheme, _ url: URL) async throws {
         let view = NSHostingView(rootView: content
             .background(Color(nsColor: .windowBackgroundColor))
-            .environment(\.controlActiveState, .key)
+            .environment(\.appearsActive, true)
             .environment(\.colorScheme, scheme))
         let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
         view.appearance = appearance

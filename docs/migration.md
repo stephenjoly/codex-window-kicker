@@ -45,10 +45,10 @@ remote timers or coordinate multiple Macs.
    `plist=no`, `loaded=no` and `override=disabled`. An absent, unused label
    can keep its default override. If any check fails, keep automation off and
    investigate before switching over. Do not run another installer on top.
-4. Copy **Window Kicker.app** into Applications. Open Settings, check
-   connections and run Dry Check. Review the last old attempt before enabling
-   any provider. The old history stays in its original location. The new app
-   starts a separate account-bound history and does not import the old one.
+4. Copy **Window Kicker.app** into Applications. Open Settings and use
+   **Check Connections** to locate the tools. Keep all switches off until
+   you have reviewed the last old attempt. The old history stays in its
+   original location. The new app starts a separate account-bound history.
    If an old kickoff might have been delivered, wait until that window has
    elapsed before enabling the new scheduler.
 

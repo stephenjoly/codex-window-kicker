@@ -2,7 +2,8 @@
 
 ## App lifecycle
 
-`WindowKickerApp` owns a single menu-bar scene, Settings and Activity.
+`WindowKickerApp` owns a menu-bar scene. Subscriptions, Kickoff Preview,
+Activity and Settings are pages inside the same SwiftUI popover.
 `AppDelegate` starts the engine independently of the popover. Sleep cancels
 work and clears pending grace periods. Wake and wall-clock changes request
 new readings. Choosing Quit cancels the alarm and outstanding children.
@@ -10,36 +11,54 @@ The optional [main app login item](https://developer.apple.com/documentation/ser
 uses macOS registration status as its source of truth. Removing the login
 item leaves the current session running.
 
+`PowerController` uses IOKit assertions for this process. Keep Mac Awake
+prevents system idle sleep. Keep Display Awake also prevents idle display
+sleep. Power starts at the system default on every launch. The controller
+acquires a replacement before releasing its current assertion and retries
+cleanup on failure. Quit releases the assertions. The app does not override
+lid closure or change system power settings.
+
 In the demo, `DemoGateway` and `MemoryStore` replace live connections and
 disk persistence before startup. A separate bundle identifier keeps the
 demo isolated. The preview window, menu and screenshot exporter share
-the same SwiftUI views.
+the same SwiftUI views. `DemoSession` shares an adjustable in-memory clock
+between the engine and gateway. Skipping time preserves intermediate
+observations during long waits. The demo simulates login, power and a
+separate Claude account. None of these choices persist.
 
 ## Checks and attempts
 
 `WindowEngine` serializes preferences and state on the main actor. Sources
-can poll concurrently, with one outstanding poll per source. The two
-Antigravity rows share an account reading and have independent histories.
-The next poll is due in five minutes or at the first known reset, grace or
-retry deadline, whichever comes first. Polling continues when paused.
-Only scheduled checks can dispatch or build up grace.
+can poll concurrently, with one outstanding poll per source. ChatGPT,
+Antigravity and Claude each have a switch. Off cancels the source job and
+removes pending checks, both quota readings where applicable, and the
+account binding. Attempt history survives. The next poll for an enabled
+source is due in five minutes or at the first known reset, grace or retry
+deadline, whichever comes first. Pause All allows usage checks to continue.
 
-1. The user binds a provider to the current account fingerprint. Both the
-   session and weekly windows must exist to enable a new binding. A changed
-   identity needs an explicit switch off, refresh and switch on.
+1. The first scheduled check after switch-on binds a verified account with a
+   weekly quota. A failed connection leaves no pending authorization for
+   another sign-in. A changed identity requires an explicit switch off and
+   back on. The live Claude switch authorizes web reads only.
 2. `KickSchedule` rejects unknown identities, unverified models, bad fractions,
    readings older than five minutes, expired reset dates and missing weekly
    data. Weekly-only Codex stays idle. An exhausted session or week blocks
    a prompt. Fully available Codex with no reset or a fresh sliding reset
-   around five hours is a candidate. A fixed deadline across distinct polls
-   indicates activity even if Codex rounds usage to zero. For Antigravity the five-hour bucket
+   around five hours is a candidate. A newly appearing deadline during
+   grace or a fixed deadline across distinct polls indicates activity even
+   if Codex rounds usage to zero. For Antigravity the five-hour bucket
    must be completely full with no reset time. A future Antigravity reset
    counts as active even if the provider rounds the quota to 100%.
 3. Each scheduled observation must still qualify. Errors, account changes,
    active usage, a gap longer than six minutes, clock rollback or interrupted
-   scheduling discard the previous grace period. Dry Check uses a copy of
-   the schedule. A contradictory manual reading can invalidate prior evidence
-   for the next scheduled check without adding any time to it.
+   scheduling discard the previous grace period. Refresh and the core dry
+   check use a copy of the schedule. A contradictory manual reading can
+   invalidate evidence without adding time. Kickoff Preview reads a
+   `SubscriptionStatus` snapshot without starting any check.
+   **Kick Off Now** is a separate action. It is offered only while waiting
+   for a verified unused window. An immediate scheduled check must find the
+   same binding, model and deadline, or that the window is already due.
+   It cannot override a limit, a pause, a stale reading or a pending attempt.
 4. Before dispatch, save the attempt to disk. Failure to save stops further
    automation. The gateway repeats the account, model and quota checks
    immediately before sending one restricted prompt. A definite preflight
@@ -61,12 +80,15 @@ Only scheduled checks can dispatch or build up grace.
   plugins, shell tools and subagents. No API key overrides are inherited.
 - **Antigravity** reads login status on both sides of `agy usage --json` and
   `agy models`. Pair `gemini-5h` with `gemini-weekly`, and `3p-5h` with
-  `3p-weekly`. The [headless prompt](https://antigravity.google/docs/cli/headless/)
+  `3p-weekly`. The other-model quota appears under Gemini. Only Gemini
+  can receive a kickoff. Older secondary bindings are retired on load,
+  with their history preserved. The [headless prompt](https://antigravity.google/docs/cli/headless/)
   requires a supported model, strict tool permissions and JSON success.
   [Session settings](https://antigravity.google/docs/cli/reference/) disable
   Google AI credit fallback. Provider-side billing policies still apply.
-- **Claude** has no send path. Optional monitoring runs only the CodexBar
-  web source. It does not need to store an account identifier.
+- **Claude** uses the CodexBar web source without storing an account
+  identifier. The live gateway rejects all Claude prompts. Only the
+  in-memory demo can schedule its synthetic Claude identity.
 
 `LocalCLI` uses a private temporary directory, an environment allowlist,
 a deadline per invocation and a one-megabyte limit on each output stream.

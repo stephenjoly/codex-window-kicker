@@ -9,8 +9,13 @@ private final class Fixture: QuotaGateway {
     var issue: ProviderIssue?
     var reset: Date?
     var remaining = 1.0
+    var weeklyRemaining = 0.76
+    var codexModel = "gpt-6-luna"
+    var partnerModel: String?
+    var readingAge: TimeInterval = 0
     var sent: [ProviderID] = []
     var readCount = 0
+    var reads: [ProviderSource] = []
     var slow = false
     var cancelled = false
     var eligible = true
@@ -19,14 +24,15 @@ private final class Fixture: QuotaGateway {
 
     func read(_ source: ProviderSource) async -> [ProviderReading] {
         readCount += 1
+        reads.append(source)
         if slow {
             do { try await Task.sleep(for: .seconds(20)) } catch { cancelled = true }
         }
         return source.providers.map { id in
-            ProviderReading(provider: id, observedAt: now, accountID: account,
+            ProviderReading(provider: id, observedAt: now.addingTimeInterval(-readingAge), accountID: account,
                             session: eligible ? QuotaWindow(remaining: remaining, resetsAt: reset) : nil,
-                            weekly: QuotaWindow(remaining: 0.76, resetsAt: nil),
-                            model: id == .codex ? "gpt-6-luna" : (id == .gemini ? "gemini-4-hydrogen-low" : nil),
+                            weekly: QuotaWindow(remaining: weeklyRemaining, resetsAt: nil),
+                            model: id == .codex ? codexModel : (id == .gemini ? "gemini-4-hydrogen-low" : partnerModel),
                             issue: issue)
         }
     }
@@ -63,6 +69,7 @@ struct EngineTests {
         let e = try f.engine(store: store)
         await e.check(.scheduled)
         #expect(e.health == .paused)
+        #expect(f.readCount == 0)
         #expect(e.state.graceMinutes == 10)
         #expect(e.state.bindings.isEmpty)
         #expect(f.sent.isEmpty)
@@ -139,6 +146,7 @@ struct EngineTests {
         let e = try f.engine()
         await e.check(.refresh)
         e.setEnabled(true, for: .codex)
+        await e.check(.scheduled)
         e.setGraceMinutes(0)
         f.issue = .signIn
         await e.check(.scheduled)
@@ -152,15 +160,21 @@ struct EngineTests {
         #expect(f.sent.isEmpty)
         e.setEnabled(false, for: .codex)
         await e.check(.refresh)
+        #expect(e.rows[.codex] == nil)
+        e.setGraceMinutes(10)
+        e.setEnabled(true, for: .codex)
+        await e.check(.scheduled)
         #expect(e.canEnable(.codex))
+        #expect(e.state.bindings[.codex] == "different-account")
     }
 
     @Test func priorSchedulerAndStorageFailureBlockDispatch() async throws {
         let f = Fixture(), store = BrokenStore()
         let e = try f.engine(store: store)
         await e.check(.refresh)
-        e.setGraceMinutes(0)
         e.setEnabled(true, for: .gemini)
+        await e.check(.scheduled)
+        e.setGraceMinutes(0)
         f.legacy = true
         await e.check(.scheduled)
         #expect(e.legacyConflict)
@@ -195,6 +209,7 @@ struct EngineTests {
         let f = Fixture()
         f.slow = true
         let e = try f.engine()
+        e.setEnabled(true, for: .codex)
         let request = Task { await e.check(.scheduled, sources: [.codex]) }
         while f.readCount == 0 { await Task.yield() }
         await e.check(.refresh, sources: [.codex])
@@ -212,16 +227,17 @@ struct EngineTests {
         let f = Fixture()
         let e = try f.engine()
         await e.check(.scheduled)
-        #expect(f.readCount == 2)
+        #expect(f.readCount == 0)
         e.setEnabled(true, for: .codex)
         f.eligible = false
-        e.setClaudeMonitoring(true)
+        e.setEnabled(true, for: .claude)
         await e.check(.scheduled)
         #expect(!e.canEnable(.codex))
         #expect(e.rows[.codex]?.decision == .weeklyOnly)
         #expect(e.health == .running)
-        #expect(f.readCount == 5)
-        e.setClaudeMonitoring(false)
+        #expect(f.reads.count == 2)
+        #expect(!f.reads.contains(.antigravity))
+        e.setEnabled(false, for: .claude)
         #expect(e.rows[.claude] == nil)
         #expect(f.sent.isEmpty)
     }
@@ -249,13 +265,14 @@ struct EngineTests {
     @Test func automaticClockStartsChecksAndQuitStopsThem() async throws {
         let f = Fixture()
         let engine = try f.engine(automatic: true)
+        #expect(engine.nextChecks.isEmpty)
+        engine.setEnabled(true, for: .gemini)
         for _ in 0..<200 where engine.rows[.gemini] == nil {
             try await Task.sleep(for: .milliseconds(10))
         }
-        #expect(engine.rows[.codex]?.reading != nil)
+        #expect(engine.rows[.codex] == nil)
         #expect(engine.rows[.gemini]?.reading != nil)
         engine.setGraceMinutes(0)
-        engine.setEnabled(true, for: .gemini)
         for _ in 0..<200 where f.sent.isEmpty {
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -273,19 +290,197 @@ struct EngineTests {
         let date = Date()
         let fresh = DemoGateway.initialState(.fresh, now: date)
         #expect(fresh.bindings.isEmpty && !fresh.monitorClaude)
-        let state = DemoGateway.initialState(.idle, now: date)
-        let engine = try WindowEngine(gateway: DemoGateway(.idle, start: date),
-                                      store: MemoryStore(state), automatic: false)
+        let demo = try DemoSession(.idle, automatic: false)
+        let engine = demo.engine
         engine.start()
         engine.setGraceMinutes(0)
         await engine.check(.scheduled)
         #expect(engine.schedule(for: .gemini)?.lastKickoffAt != nil)
         #expect(engine.schedule(for: .gemini)?.lastConfirmedAt == nil)
-        await engine.check(.scheduled)
+        await demo.skipToNextChange()
         #expect(engine.schedule(for: .gemini)?.lastConfirmedAt != nil)
-        #expect(!engine.isEnabled(.claude))
+        #expect(engine.isEnabled(.claude))
+        #expect(engine.schedule(for: .claude)?.lastKickoffAt != nil)
         #expect(!engine.canEnable(.partners))
         engine.stop()
+    }
+
+    @Test func previewIsPureAndEarlyKickRechecksJustOneSubscription() async throws {
+        let f = Fixture(), store = MemoryStore()
+        let e = try f.engine(store: store)
+        e.setEnabled(true, for: .gemini)
+        e.setEnabled(true, for: .codex)
+        await e.check(.scheduled)
+        f.advance(61)
+        let before = store.state[.gemini, f.account]
+        let untouched = e.nextChecks[.codex]
+        for _ in 0..<3 {
+            let preview = SubscriptionStatus(.antigravity, engine: e, now: f.now)
+            #expect(preview.canKick && preview.preview.contains("8m 59s"))
+        }
+        #expect(before == store.state[.gemini, f.account])
+        #expect(f.readCount == 2 && f.sent.isEmpty)
+        async let first: Void = e.kickNow(.gemini)
+        async let second: Void = e.kickNow(.gemini)
+        _ = await (first, second)
+        await e.kickNow(.gemini)
+        #expect(f.readCount == 3 && f.reads.last == .antigravity)
+        #expect(f.sent == [.gemini])
+        #expect(!e.canKickNow(.gemini))
+        #expect(e.nextChecks[.codex] == untouched)
+        #expect(e.state.graceMinutes == 10)
+        let pending = SubscriptionStatus(.antigravity, engine: e, now: f.now)
+        #expect(pending.preview.hasPrefix("Prompt accepted"))
+        #expect(store.state[.gemini, f.account].lastAttemptAt != nil)
+        #expect(store.state[.gemini, f.account].lastConfirmedAt == nil)
+        f.advance(15)
+        f.remaining = 0.97
+        f.reset = f.now.addingTimeInterval(17985)
+        await e.check(.scheduled, sources: [.antigravity])
+        let confirmed = SubscriptionStatus(.antigravity, engine: e, now: f.now)
+        #expect(confirmed.preview.hasPrefix("Window confirmed"))
+        #expect(f.sent == [.gemini])
+    }
+
+    @Test func earlyKickNeverOverridesFreshEligibilityOrAuthorization() async throws {
+        for change in ["used", "weekly", "model", "identity", "auth", "clock", "stale", "pause",
+                       "job", "sleep", "off", "past", "storage", "weeklyOnly", "expired", "newReset"] {
+            let f = Fixture(), store = BrokenStore()
+            let e = try f.engine(store: store)
+            e.setEnabled(true, for: .codex)
+            await e.check(.scheduled)
+            #expect(e.canKickNow(.codex))
+            switch change {
+            case "used": f.remaining = 0.98
+            case "weekly": f.weeklyRemaining = 0
+            case "model": f.codexModel = "unverified"
+            case "identity": f.account = "other"
+            case "auth": f.issue = .signIn
+            case "clock": f.advance(-1)
+            case "stale": f.readingAge = 301
+            case "pause": e.setPaused(true)
+            case "job": f.legacy = true
+            case "sleep": e.sleep()
+            case "off": e.setEnabled(false, for: .codex)
+            case "past": f.advance(700)
+            case "storage": store.failWrites = true
+            case "weeklyOnly": f.eligible = false
+            case "expired": f.reset = f.now
+            case "newReset": f.reset = f.now.addingTimeInterval(18000)
+            default: Issue.record("Missing fixture")
+            }
+            await e.kickNow(.codex)
+            #expect(f.sent.isEmpty, "Should block \(change)")
+            if change == "storage" { #expect(e.storageFailure) }
+        }
+    }
+
+    @Test func newResetAtDeadlineBlocksEvenWhenUsageRoundsDownToZero() async throws {
+        let f = Fixture()
+        let e = try f.engine()
+        e.setGraceMinutes(5)
+        e.setEnabled(true, for: .codex)
+        await e.check(.scheduled)
+        f.advance(300)
+        f.reset = f.now.addingTimeInterval(18000)
+        await e.check(.scheduled)
+        #expect(f.sent.isEmpty && e.rows[.codex]?.decision == .active)
+        f.advance(300)
+        await e.check(.scheduled)
+        #expect(f.sent.isEmpty && e.rows[.codex]?.decision == .active)
+        f.advance(300)
+        f.reset = f.now.addingTimeInterval(18000)
+        await e.check(.scheduled)
+        #expect(e.rows[.codex]?.decision == .waiting(until: f.now.addingTimeInterval(300)))
+    }
+
+    @Test func offCancelsEarlyCheckAndReenableStartsOver() async throws {
+        let f = Fixture()
+        let e = try f.engine()
+        e.setEnabled(true, for: .gemini)
+        await e.check(.scheduled)
+        f.advance(250)
+        f.slow = true
+        let request = Task { await e.kickNow(.gemini) }
+        for _ in 0..<200 where f.readCount < 2 { await Task.yield() }
+        #expect(f.readCount == 2)
+        #expect(!e.canKickNow(.gemini))
+        e.setEnabled(false, for: .gemini)
+        await request.value
+        #expect(f.cancelled && f.sent.isEmpty)
+        #expect(e.rows[.gemini] == nil && e.rows[.partners] == nil)
+        #expect(e.nextChecks.isEmpty && e.checks.isEmpty)
+        f.slow = false
+        f.advance(15)
+        await e.check(.scheduled)
+        await e.check(.refresh)
+        await e.check(.dryCheck)
+        #expect(f.readCount == 2)
+        e.setEnabled(true, for: .gemini)
+        await e.check(.scheduled)
+        #expect(e.rows[.gemini]?.decision == .waiting(until: f.now.addingTimeInterval(600)))
+    }
+
+    @Test func failedFirstCheckRequiresExplicitRetryAndNoLatentLogin() async throws {
+        let f = Fixture(), store = MemoryStore()
+        let e = try f.engine(store: store)
+        f.issue = .signIn
+        e.setGraceMinutes(0)
+        e.setEnabled(true, for: .codex)
+        await e.check(.scheduled)
+        #expect(!e.isSubscribed(.codex))
+        #expect(e.connecting.isEmpty && e.nextChecks.isEmpty)
+        #expect(store.state.bindings.isEmpty)
+        #expect(SubscriptionStatus(.codex, engine: e, now: f.now).issue == .signIn)
+        f.issue = nil
+        f.account = "new-sign-in"
+        await e.check(.scheduled)
+        #expect(f.sent.isEmpty && f.readCount == 1)
+        e.setEnabled(true, for: .codex)
+        await e.check(.scheduled)
+        #expect(store.state.bindings[.codex] == f.account)
+        #expect(f.sent == [.codex])
+    }
+
+    @Test func onlyPrimaryGroupMaySendAndAChangedLoginHidesBothLimits() async throws {
+        let f = Fixture()
+        f.partnerModel = "gpt-6"
+        var old = SavedState()
+        old.bindings[.partners] = f.account
+        old.bindings[.gemini] = f.account
+        old.graceMinutes = 0
+        let store = MemoryStore(old)
+        let e = try f.engine(store: store)
+        e.setEnabled(true, for: .partners)
+        await e.check(.scheduled)
+        #expect(e.subscriptions == [.antigravity])
+        #expect(store.state.bindings[.partners] == nil)
+        #expect(e.rows[.partners]?.reading != nil && !e.isEnabled(.partners))
+        #expect(f.sent == [.gemini])
+        f.account = "other"
+        await e.check(.scheduled)
+        #expect(e.rows[.gemini]?.issue == .accountChanged)
+        #expect(e.rows[.partners]?.issue == .accountChanged)
+        #expect(e.rows[.partners]?.reading == nil)
+    }
+
+    @Test func liveClaudeCannotSendEvenWithMatchingSyntheticIdentity() async throws {
+        let f = Fixture()
+        f.partnerModel = "demo-claude"
+        f.account = "demo-claude"
+        let e = try f.engine()
+        e.setGraceMinutes(0)
+        e.setEnabled(true, for: .claude)
+        await e.check(.scheduled)
+        await e.kickNow(.claude)
+        #expect(!e.isDemo && e.isSubscribed(.claude))
+        #expect(e.state.bindings[.claude] == nil)
+        #expect(f.sent.isEmpty && f.reads == [.claude])
+        let web = SubscriptionStatus(.claude, engine: e, now: f.now)
+        #expect(!web.canKick && web.preview.contains("Web usage only"))
+        e.setEnabled(false, for: .claude)
+        await e.check(.refresh)
+        #expect(f.readCount == 1)
     }
 
     @Test func diskStoreLockAndCorruption() throws {

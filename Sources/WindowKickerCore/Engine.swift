@@ -46,6 +46,10 @@ public final class WindowEngine {
     public private(set) var nextChecks: [ProviderSource: Date] = [:]
     public private(set) var dryReport: [ProviderID: String] = [:]
     public private(set) var legacyConflict = false
+    public private(set) var connecting: Set<ProviderSource> = []
+    public let isDemo: Bool
+    public var now: Date { clock() }
+    public var subscriptions: [ProviderSource] { ProviderSource.allCases.filter(isSubscribed) }
 
     @ObservationIgnored private let gateway: any QuotaGateway
     @ObservationIgnored private let store: any StateStoring
@@ -58,10 +62,12 @@ public final class WindowEngine {
     // Manual observations can disprove continuous inactivity. They never
     // start or extend qualification, and Dry Check never writes history.
     @ObservationIgnored private var interrupted: Set<ProviderID> = []
+    @ObservationIgnored private var demoWaits: [ProviderID: TimeInterval] = [:]
 
     public init(gateway: any QuotaGateway, store: any StateStoring,
                 automatic: Bool = true, clock: @escaping @MainActor () -> Date = Date.init,
                 legacyCheck: @escaping @MainActor () -> Bool = { false }) throws {
+        self.isDemo = gateway is DemoGateway && store is MemoryStore
         self.gateway = gateway
         self.store = store
         self.automatic = automatic
@@ -69,39 +75,79 @@ public final class WindowEngine {
         self.legacyCheck = legacyCheck
         self.state = try store.load()
         self.legacyConflict = legacyCheck()
+        // Older builds could bind the secondary Antigravity group. Never keep
+        // a hidden second sender behind the single subscription switch.
+        if let account = state.bindings.removeValue(forKey: .partners) {
+            state[.partners, account].interrupt()
+        }
+        if isDemo, let demo = gateway as? DemoGateway {
+            switch demo.scenario {
+            case .normal: demoWaits = [.gemini: 360]
+            case .idle: demoWaits = [.gemini: 180, .claude: 360]
+            default: break
+            }
+        }
     }
 
     public var health: Health {
         if storageFailure { return .warning }
-        if !running || state.paused || state.bindings.isEmpty { return .paused }
+        if !running || state.paused { return .paused }
         if legacyConflict { return .warning }
-        for id in state.bindings.keys {
-            guard let row = rows[id] else { continue }
+        if subscriptions.isEmpty { return .paused }
+        for source in subscriptions {
+            guard let row = rows[source.primary] else { continue }
             if row.issue != nil || row.isStale || row.decision == .blocked { return .warning }
+            if row.decision == .awaitingConfirmation, let schedule = schedule(for: source.primary),
+               let attempt = schedule.lastAttemptAt, (schedule.lastKickoffAt ?? .distantPast) < attempt {
+                return .warning
+            }
             if let checked = row.checkedAt, clock().timeIntervalSince(checked) > 900 { return .warning }
         }
         return .running
     }
 
-    public func isEnabled(_ id: ProviderID) -> Bool { state.bindings[id] != nil }
+    public func isSubscribed(_ source: ProviderSource) -> Bool {
+        if source == .claude && !isDemo { return state.monitorClaude }
+        return connecting.contains(source) || state.bindings[source.primary] != nil
+    }
+
+    public func isEnabled(_ id: ProviderID) -> Bool {
+        id == id.source.primary && isSubscribed(id.source)
+    }
 
     public func canEnable(_ id: ProviderID) -> Bool {
-        guard id != .claude, !storageFailure, !legacyConflict,
+        guard id == id.source.primary, !storageFailure, !legacyConflict,
               let row = rows[id], let reading = row.reading, row.issue == nil, !row.isStale,
               reading.session != nil, reading.weekly != nil,
-              let model = reading.model, id.allows(model: model),
+              let model = reading.model, id.allows(model: model) || isDemoClaude(reading),
               let account = reading.accountID, !account.isEmpty,
               (0...300).contains(clock().timeIntervalSince(reading.observedAt)) else { return false }
         return true
     }
 
+    private func isDemoClaude(_ reading: ProviderReading) -> Bool {
+        isDemo && reading.provider == .claude && reading.accountID == "demo-claude" && reading.model == "demo-claude"
+    }
+
+    public func canKickNow(_ id: ProviderID) -> Bool {
+        guard running, !sleeping, !state.paused, canEnable(id), !interrupted.contains(id),
+              checks[id.source] == nil, let row = rows[id], !row.sending,
+              let account = state.bindings[id], account == row.reading?.accountID,
+              case .waiting(let until) = row.decision, until > clock() else { return false }
+        return true
+    }
+
+    /// Early sends are possible only during an existing scheduled wait. A new
+    /// observation must prove it's still the same window, account and model.
+    public func kickNow(_ id: ProviderID) async {
+        legacyConflict = legacyCheck()
+        guard canKickNow(id), case .waiting(let until) = rows[id]?.decision else { return }
+        await check(.scheduled, requested: [id.source], earlyDeadline: until)
+    }
+
     public func schedule(for id: ProviderID) -> KickSchedule? {
         guard let account = state.bindings[id] ?? rows[id]?.reading?.accountID else { return nil }
         return state[id, account]
-    }
-
-    private var sources: [ProviderSource] {
-        ProviderSource.allCases.filter { $0 != .claude || state.monitorClaude }
     }
 
     public func start() {
@@ -114,6 +160,7 @@ public final class WindowEngine {
 
     public func stop() {
         running = false
+        connecting.removeAll()
         cancel()
         state.interrupt()
         persist()
@@ -128,6 +175,7 @@ public final class WindowEngine {
     public func sleep() {
         guard running else { return }
         sleeping = true
+        connecting.removeAll()
         cancel()
         state.interrupt()
         persist()
@@ -152,19 +200,36 @@ public final class WindowEngine {
     }
 
     public func setEnabled(_ enabled: Bool, for id: ProviderID) {
+        let source = id.source
+        guard id == source.primary, !storageFailure, isSubscribed(source) != enabled else { return }
         legacyConflict = legacyCheck()
-        guard isEnabled(id) != enabled else { return }
+        let usageOnly = id == .claude && !isDemo
         if enabled {
-            guard canEnable(id), let account = rows[id]?.reading?.accountID else { return }
-            state.bindings[id] = account
-            state[id, account].interrupt()
-        } else if let account = state.bindings.removeValue(forKey: id) {
-            state[id, account].interrupt()
+            guard running, !sleeping, usageOnly || !legacyConflict else { return }
+            // No background polling while off. Bind only to the verified reading
+            // returned by the first check after this explicit switch-on.
+            if usageOnly {
+                state.monitorClaude = true
+                record("Web usage checks turned on", id)
+            } else {
+                connecting.insert(source)
+            }
+        } else {
+            connecting.remove(source)
+            if source == .claude { state.monitorClaude = false }
+            for group in source.providers {
+                if let account = state.bindings.removeValue(forKey: group) {
+                    state[group, account].interrupt()
+                }
+                rows[group] = nil
+                interrupted.remove(group)
+            }
+            record(usageOnly ? "Web usage checks turned off" : "Checks and kickoffs turned off", id)
         }
-        record(enabled ? "Automatic kickoff on" : "Automatic kickoff off", id)
-        persist()
-        cancel(id.source)
-        scheduleNow(id.source)
+        demoWaits[id] = nil
+        cancel(source)
+        guard persist() else { return }
+        scheduleNow(source)
     }
 
     public func setGraceMinutes(_ value: Int) {
@@ -177,14 +242,9 @@ public final class WindowEngine {
         scheduleNow()
     }
 
-    public func setClaudeMonitoring(_ enabled: Bool) {
-        guard state.monitorClaude != enabled else { return }
-        state.monitorClaude = enabled
-        record(enabled ? "Web monitoring on" : "Web monitoring off", .claude)
+    public func recordPowerChange(_ message: String) {
+        record(message)
         persist()
-        cancel(.claude)
-        if enabled { scheduleNow(.claude) }
-        else { rows.removeValue(forKey: .claude); arm() }
     }
 
     public func clearReport() { dryReport.removeAll() }
@@ -192,11 +252,15 @@ public final class WindowEngine {
     /// Start work without blocking the menu. A manual check never replaces an
     /// automatic one already in flight, or moves a scheduled deadline back.
     public func check(_ mode: CheckMode, sources requested: [ProviderSource]? = nil) async {
+        await check(mode, requested: requested, earlyDeadline: nil)
+    }
+
+    private func check(_ mode: CheckMode, requested: [ProviderSource]?, earlyDeadline: Date?) async {
         guard running, !sleeping, !storageFailure else { return }
         legacyConflict = legacyCheck()
         if mode == .dryCheck { dryReport.removeAll() }
         var started: [Task<Void, Never>] = []
-        for source in sources where requested?.contains(source) != false {
+        for source in subscriptions where requested?.contains(source) != false {
             if jobs[source] != nil {
                 if mode == .dryCheck {
                     for id in source.providers { dryReport[id] = "Another check is in progress. Try again shortly." }
@@ -207,10 +271,12 @@ public final class WindowEngine {
             requestIDs[source] = request
             checks[source] = mode
             if mode == .scheduled { nextChecks[source] = nil }
+            if earlyDeadline != nil { rows[source.primary]?.sending = true }
             let job = Task { @MainActor [weak self] in
                 guard let self else { return }
-                await self.poll(source, mode: mode, request: request)
+                await self.poll(source, mode: mode, request: request, earlyDeadline: earlyDeadline)
                 guard self.requestIDs[source] == request else { return }
+                self.rows[source.primary]?.sending = false
                 self.jobs[source] = nil
                 self.requestIDs[source] = nil
                 self.checks[source] = nil
@@ -225,7 +291,7 @@ public final class WindowEngine {
 
     private func scheduleNow(_ source: ProviderSource? = nil) {
         guard running, !sleeping else { return }
-        for item in sources where source == nil || source == item { nextChecks[item] = clock() }
+        for item in subscriptions where source == nil || source == item { nextChecks[item] = clock() }
         arm()
     }
 
@@ -245,6 +311,7 @@ public final class WindowEngine {
     private func cancel(_ source: ProviderSource? = nil) {
         alarm?.cancel()
         for item in ProviderSource.allCases where source == nil || source == item {
+            demoWaits[item.primary] = nil
             jobs.removeValue(forKey: item)?.cancel()
             requestIDs[item] = nil
             checks[item] = nil
@@ -261,7 +328,7 @@ public final class WindowEngine {
         running && !sleeping && !storageFailure && !Task.isCancelled && requestIDs[source] == request
     }
 
-    private func poll(_ source: ProviderSource, mode: CheckMode, request: UUID) async {
+    private func poll(_ source: ProviderSource, mode: CheckMode, request: UUID, earlyDeadline: Date?) async {
         let started = clock()
         let values = await gateway.read(source)
         guard current(source, request) else { return }
@@ -278,7 +345,9 @@ public final class WindowEngine {
             row.issue = reading.issue
             row.isStale = false
             if !(0...300).contains(now.timeIntervalSince(reading.observedAt)) { row.issue = .invalidUsage }
-            if let bound = state.bindings[id], let observed = reading.accountID, observed != bound {
+            // Secondary limits are part of the same subscription. Do not show
+            // another account's quota if the CLI login changes.
+            if let bound = state.bindings[source.primary], let observed = reading.accountID, observed != bound {
                 row.issue = .accountChanged
             }
             if row.issue == nil || row.issue == .unsupportedModel {
@@ -290,6 +359,25 @@ public final class WindowEngine {
                 if row.issue == .accountChanged { row.reading = nil }
                 row.isStale = row.reading != nil
             }
+            if mode == .scheduled, id == source.primary, connecting.remove(source) != nil {
+                legacyConflict = legacyCheck()
+                guard !legacyConflict, (row.issue == nil || row.issue == .unsupportedModel),
+                      let account = reading.accountID, !account.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                      reading.weekly != nil, (id != .claude || isDemoClaude(reading)) else {
+                    // Do not leave a latent authorization to bind a later login.
+                    let issue = row.issue ?? (legacyConflict ? .rejected : .invalidUsage)
+                    row.issue = issue
+                    row.reading = nil
+                    rows[id] = row
+                    record(issue.summary, id, warning: true)
+                    persist()
+                    return
+                }
+                state.bindings[id] = account
+                if id == .claude { state.monitorClaude = true }
+                state[id, account].interrupt()
+                record("Checks and kickoffs turned on", id)
+            }
             let bound = state.bindings[id]
             let account = bound ?? reading.accountID
             var schedule = account.map { state[id, $0] } ?? KickSchedule()
@@ -297,15 +385,39 @@ public final class WindowEngine {
             let previousConfirmation = schedule.lastConfirmedAt
             var decision: KickDecision = .blocked
             if row.issue == nil {
-                decision = schedule.evaluate(reading, now: now, graceMinutes: state.graceMinutes)
+                if mode == .scheduled, isDemo, let elapsed = demoWaits.removeValue(forKey: id) {
+                    // Reconstruct two fixture observations for the already-running demo.
+                    // Wake, pause, changing a setting and live accounts never get this credit.
+                    for seconds in [elapsed, elapsed / 2] {
+                        let date = reading.observedAt.addingTimeInterval(-seconds)
+                        let seed = ProviderReading(provider: id, observedAt: date, accountID: reading.accountID,
+                                                   session: reading.session, weekly: reading.weekly, model: reading.model)
+                        _ = schedule.evaluate(seed, now: date, graceMinutes: state.graceMinutes, demoClaude: isDemo)
+                    }
+                }
+                decision = schedule.evaluate(reading, now: now, graceMinutes: state.graceMinutes, demoClaude: isDemo)
             } else { schedule.interrupt() }
             if mode == .dryCheck {
                 dryReport[id] = Self.describe(decision, row: row, provider: id)
             }
-            let eligible = bound != nil && !state.paused && !legacyConflict && id != .claude
+            let eligible = id == source.primary && bound != nil && !state.paused && !legacyConflict &&
+                (id != .claude || isDemoClaude(reading))
+            let early = earlyDeadline != nil && id == source.primary
+            let unchangedWait = earlyDeadline.map { decision == .waiting(until: $0) || decision == .ready } ?? false
+            let shouldSend = eligible && (early
+                ? unchangedWait && prior?.reading?.model == reading.model
+                : decision == .ready)
             if mode != .scheduled, bound != nil {
                 switch decision {
-                case .waiting, .ready: break
+                case .waiting, .ready:
+                    // A manual read can end an active window, but it cannot
+                    // start a new countdown or restore a lost qualification.
+                    if case .waiting = prior?.decision,
+                       !interrupted.contains(id), decision == prior?.decision || decision == .ready {
+                        break
+                    }
+                    interrupted.insert(id)
+                    row.decision = nil
                 default:
                     interrupted.insert(id)
                     row.decision = eligible ? decision : nil
@@ -325,7 +437,7 @@ public final class WindowEngine {
                     if let issue = row.issue { record(issue.summary, id, warning: true) }
                     else if prior?.issue != nil { record("Usage available again", id) }
                 }
-                if eligible {
+                if eligible && !shouldSend {
                     switch decision {
                     case .waiting(let date), .cooldown(let date): deadline = min(deadline, date)
                     default: break
@@ -333,8 +445,8 @@ public final class WindowEngine {
                 }
             }
             rows[id] = row
-            if mode == .scheduled, eligible, decision == .ready, let bound {
-                await dispatch(reading, account: bound, request: request)
+            if mode == .scheduled, shouldSend, let bound {
+                await dispatch(reading, account: bound, request: request, early: early)
                 deadline = min(deadline, clock().addingTimeInterval(15))
             }
         }
@@ -347,13 +459,14 @@ public final class WindowEngine {
         }
     }
 
-    private func dispatch(_ reading: ProviderReading, account: String, request: UUID) async {
+    private func dispatch(_ reading: ProviderReading, account: String, request: UUID, early: Bool) async {
         let id = reading.provider
         legacyConflict = legacyCheck()
         guard !legacyConflict, current(id.source, request), !state.paused, state.bindings[id] == account,
-              reading.accountID == account, id != .claude else { return }
+              reading.accountID == account, id == id.source.primary,
+              id != .claude || isDemoClaude(reading) else { return }
         state[id, account].beginAttempt(at: clock())
-        record("Checking again before kickoff", id)
+        record(early ? "Kick Off Now requested. Checking the window again." : "Checking again before kickoff", id)
         guard persist() else { return }
         rows[id]?.sending = true
         var failure: ProviderIssue?
@@ -369,9 +482,9 @@ public final class WindowEngine {
     }
 
     private static func describe(_ decision: KickDecision, row: ProviderStatus, provider: ProviderID) -> String {
-        if row.issue == .unsupportedModel && provider == .partners { return "Monitoring only" }
+        if provider == .partners { return "Other models share the Antigravity subscription" }
         if let issue = row.issue { return issue.summary }
-        if provider == .claude { return "Monitoring only" }
+        if provider == .claude && row.reading?.model == nil { return "Web usage only" }
         switch decision {
         case .blocked: return "No verified window"
         case .active: return "Window active"

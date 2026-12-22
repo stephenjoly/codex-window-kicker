@@ -57,12 +57,21 @@ public struct KickSchedule: Codable, Sendable, Equatable {
     }
 
     public mutating func evaluate(_ reading: ProviderReading, now: Date, graceMinutes: Int) -> KickDecision {
+        evaluate(reading, now: now, graceMinutes: graceMinutes, demoClaude: false)
+    }
+
+    // Only the in-memory simulator can opt its synthetic Claude identity into scheduling.
+    // LiveGateway separately rejects Claude, regardless of the selected model.
+    mutating func evaluate(_ reading: ProviderReading, now: Date, graceMinutes: Int,
+                           demoClaude: Bool) -> KickDecision {
+        let simulated = demoClaude && reading.provider == .claude &&
+            reading.accountID == "demo-claude" && reading.model == "demo-claude"
         guard now.timeIntervalSinceReferenceDate.isFinite,
               reading.observedAt.timeIntervalSinceReferenceDate.isFinite,
               (0...300).contains(now.timeIntervalSince(reading.observedAt)),
-              reading.issue == nil, reading.provider != .claude,
+              reading.issue == nil,
               let identity = reading.accountID, !identity.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              let model = reading.model, reading.provider.allows(model: model),
+              let model = reading.model, simulated || reading.provider.allows(model: model),
               valid(reading.session), valid(reading.weekly), let weekly = reading.weekly else {
             interrupt()
             return .blocked
@@ -82,7 +91,11 @@ public struct KickSchedule: Codable, Sendable, Equatable {
             // idle deadline slides forward. A fixed deadline is already running.
             if let reset {
                 if fixedReset != reset { fixedReset = nil }
-                if session.remaining < 1 || (observedReset == reset && lastObservation.map {
+                // A reset appearing partway through an unused window can
+                // mean the user just started it, even if usage rounds to 0%.
+                // Treat it as running until we actually see it slide.
+                let newDeadline = lastObservation != nil && observedReset == nil
+                if session.remaining < 1 || newDeadline || (observedReset == reset && lastObservation.map {
                     reading.observedAt.timeIntervalSince($0) >= 30
                 } == true) {
                     fixedReset = reset

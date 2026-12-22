@@ -26,6 +26,14 @@ public enum ProviderID: String, CaseIterable, Codable, Sendable, Identifiable {
 
 public enum ProviderSource: String, CaseIterable, Codable, Sendable {
     case codex, antigravity, claude
+    /// One switch per subscription. Antigravity's other allowance is shown in its disclosure.
+    public var primary: ProviderID {
+        switch self {
+        case .codex: .codex
+        case .antigravity: .gemini
+        case .claude: .claude
+        }
+    }
     public var providers: [ProviderID] { ProviderID.allCases.filter { $0.source == self } }
     public var executable: String {
         switch self {

@@ -12,6 +12,7 @@ struct WindowKickerApp: App {
         MenuBarExtra {
             if let engine = model.engine {
                 KickerPopover(engine: engine, model: model)
+                    .id(ObjectIdentifier(engine))
             } else {
                 LaunchProblem(model: model)
             }
@@ -25,28 +26,14 @@ struct WindowKickerApp: App {
         Window("Window Kicker Demo", id: "demo") {
             if model.demo, let engine = model.engine {
                 KickerPopover(engine: engine, model: model)
+                    .id(ObjectIdentifier(engine))
+                    .containerBackground(.regularMaterial, for: .window)
             }
         }
         .defaultLaunchBehavior(model.demo && model.renderDirectory == nil ? .presented : .suppressed)
         .restorationBehavior(.disabled)
         .windowResizability(.contentSize)
         .commandsRemoved()
-
-        Settings {
-            if let engine = model.engine {
-                SettingsView(engine: engine, model: model)
-            } else {
-                LaunchProblem(model: model)
-            }
-        }
-        .windowResizability(.contentSize)
-
-        Window("Window Kicker Activity", id: "activity") {
-            if let engine = model.engine { ActivityView(engine: engine, demo: model.demo) }
-        }
-        .defaultLaunchBehavior(.suppressed)
-        .restorationBehavior(.disabled)
-        .defaultSize(width: 510, height: 410)
     }
 }
 
@@ -98,6 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         // AppKit enters a nested event loop for terminateLater, which can
         // prevent a main-actor task from replying. Cancel synchronously here.
+        AppModel.shared.power.stop()
         if let engine = AppModel.shared.engine, engine.running { engine.stop() }
         return .terminateNow
     }
@@ -122,13 +110,13 @@ private struct InstalledGateway: QuotaGateway {
 @MainActor @Observable
 final class AppModel {
     static let shared = AppModel()
-    var showDryCheck = false
-    var grace = 10.0
-    var draggingGrace = false
     let demo: Bool
     let renderDirectory: URL?
+    let power: PowerController
+    var demoLogin = false
     private(set) var engine: WindowEngine?
-    private(set) var scenario: DemoScenario = .normal
+    private(set) var demoSession: DemoSession?
+    var scenario: DemoScenario { demoSession?.scenario ?? .normal }
     private(set) var paths: [ProviderSource: URL] = [:]
     private(set) var launchError: String?
     let login: LoginItem
@@ -143,6 +131,7 @@ final class AppModel {
         }
         demo = args.contains("--demo") || render != nil
             || Bundle.main.object(forInfoDictionaryKey: "WindowKickerDemo") as? Bool == true
+        power = PowerController(demo: demo)
         login = LoginItem(demo ? nil : SMAppService.mainApp)
         if demo {
             select(.normal, start: false)
@@ -171,7 +160,20 @@ final class AppModel {
         if !demo { paths = InstalledGateway.paths() }
     }
 
+    func setPower(_ mode: PowerMode) {
+        let previous = power.mode
+        power.set(mode)
+        guard power.mode != previous else { return }
+        let message: String = switch power.mode {
+        case .normal: "Keep Mac Awake turned off"
+        case .awake: "Mac awake until quit. The screen can sleep."
+        case .display: demo ? "Simulated closed-lid mode turned on" : "Mac and display awake until quit"
+        }
+        engine?.recordPowerChange(message)
+    }
+
     func quit() {
+        setPower(.normal)
         Task {
             await engine?.stopAndWait()
             NSApp.terminate(nil)
@@ -181,15 +183,12 @@ final class AppModel {
     func select(_ selection: DemoScenario, start: Bool = true) {
         guard demo else { return }
         engine?.stop()
-        let now = Date()
-        showDryCheck = false
-        scenario = selection
-        let fixture = DemoGateway(selection, start: now)
-        let state = DemoGateway.initialState(selection, now: now)
-        engine = try? WindowEngine(gateway: fixture, store: MemoryStore(state), automatic: renderDirectory == nil)
+        power.stop()
+        demoLogin = false
+        demoSession = try? DemoSession(selection, automatic: renderDirectory == nil)
+        engine = demoSession?.engine
         if start { engine?.start() }
     }
-
 }
 
 private struct LaunchProblem: View {

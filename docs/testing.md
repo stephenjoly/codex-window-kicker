@@ -1,32 +1,37 @@
 # Two-minute demo
 
-Use **Window Kicker Demo.app**. You can run it without the provider CLIs.
-Its preview window and menu-bar icon use the same engine and controls.
-The **Demo** menu resets the synthetic account data and preferences when
-you select a different scenario.
+Open **Window Kicker Demo.app**. The preview window and menu-bar icon
+share the same subscriptions and controls. The demo never runs a provider
+CLI, prevents sleep, changes login items or writes account history.
 
-1. **First launch**. Choose it from **Demo**. Verify that both switches
-   are off and the header says “Monitoring only”. The Claude row points
-   to Settings. No kickoff can run.
-2. **In use**. Look for the bolt icon, two enabled switches, local reset
-   times and countdowns. Turn off Codex and confirm Gemini stays on.
-   **Pause All** should show the pause icon. **Resume All** should
-   preserve the provider choices. Click **Refresh** to update the rows.
-3. **Unused window**. Look for “Grace period” on Gemini. Choose **Dry Check**,
-   inspect the result and go **Back**. There should be no new kickoff in
-   **Activity**. The Gemini grace period should still be counting down.
-4. **Settings**. Click the gear and set the grace period to **0 min**.
-   Close Settings. Within a few seconds the app should show a simulated
-   prompt was accepted. In **Activity**, look for a separate activation
-   confirmation after the next usage check, about 15 seconds later.
-   Open at Login stays disabled throughout the demo.
-5. **Usage limits**. Codex shows a weekly quota. Gemini shows 0% remaining.
-   Neither should send a prompt. Switch to **Connection errors** and
-   look for a warning icon and individual issues. Settings gives guidance
-   for expired sign-in, a timeout and a missing CLI.
-6. **Quit**. Close the preview window first. Reopen the controls from the
-   menu-bar icon, then choose **Quit**. The icon and any open app windows
-   should disappear. Relaunching the demo resets its in-memory data.
+1. Choose **Sample data → In use**. Look for three switches, local reset
+   times and an Antigravity countdown with about four minutes remaining.
+   Click the Gemini percentage to show **Other models**. Turn Claude off.
+   The other two subscriptions should stay on. **Pause All** stops kickoffs
+   while keeping your choices. Click **Resume All** and **Refresh**.
+2. Choose **Sample data → Unused windows**. Open **Kickoff Preview** to
+   see three different countdowns. Viewing this page leaves the timers
+   running. Select **Kick Off Now** for Claude. Only the Claude button
+   should disappear. Look for **Prompt accepted**.
+3. Select **Sample data → Skip to Next Change** or wait about 15 seconds
+   for **Window confirmed**. In **Activity**, check that the request,
+   acceptance and confirmation appear separately.
+4. Open **Settings**. Toggle **Open at Login** and **Keep Awake with Lid
+   Closed**. Both Power switches should now be on. Turn the second one
+   off. **Keep Mac Awake** should stay on. Turn that off too. Set the
+   grace period to **0 min** to start any remaining eligible windows on
+   their next check. Use **Back** to return through Activity and Preview.
+5. Choose **Sample data → First launch**. All three switches should be
+   off, with no activity. **Usage limits** shows a weekly-only account,
+   an exhausted five-hour window and an exhausted weekly allowance.
+   **Connection errors** shows a warning icon and connection guidance.
+6. Select **Reset Demo Data**. Close the preview window and reopen the
+   controls from the menu bar. Click **Quit**. Both the icon and the
+   preview should disappear. Relaunching the demo starts a new session.
+
+For a hands-free kickoff, choose **Sample data → Reset Demo Data**, then
+**Skip to Next Change** twice. The first skip reaches the Antigravity
+deadline. The second reaches its confirmation check.
 
 ## Local verification
 
