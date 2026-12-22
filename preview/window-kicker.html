@@ -1,0 +1,1375 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>Window Kicker</title>
+<style>
+:root {
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro", "Segoe UI", system-ui, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --text: #17191e; --text-2: #464a54; --sep: rgba(0,0,0,.1);
+  --accent: #0a7aff; --focus: rgba(10,122,255,.5); --menu-hl: #0a68e6;
+  --orange: #ff9500; --orange-text: #b35200; --track: rgba(0,0,0,.09); --mon: #8e8e93;
+  --hover: rgba(0,0,0,.06); --press: rgba(0,0,0,.1);
+  --ctl: rgba(255,255,255,.8); --ctl-hover: #fff; --ctl-press: rgba(232,232,236,.96); --ctl-line: rgba(0,0,0,.13);
+  --switch-off: rgba(120,120,128,.24);
+  --glass: rgba(247,247,250,.7); --glass-hi: rgba(255,255,255,.9); --glass-rim: rgba(255,255,255,.4); --glass-line: rgba(0,0,0,.14); --sheen: rgba(255,255,255,.4);
+  --menu: rgba(246,246,249,.98);
+  --win: #f0f0f3; --group: #fff; --group-line: rgba(0,0,0,.08);
+  --mb-text: #14161b; --mb-bg: rgba(255,255,255,.22); --mb-hl: rgba(0,0,0,.11);
+  --mark-bg: #131315; --mark-fg: #fff;
+  /* daylight wallpaper */
+  --sky0: #8cbbe2; --sky1: #cfe1ee; --sky2: #f6e1c6; --sun: #fff0cf; --sun-core: #fffaf0;
+  --cloud: #fff; --cloud-o: .55; --stars: 0; --haze: #f1f3f2; --haze-o: .55;
+  --r1a: #c3d0da; --r1b: #aebfcc; --r2a: #9fb6c6; --r2b: #87a2b5; --r3a: #7996ab; --r3b: #5f8098; --r4a: #527590; --r4b: #3e6079;
+  --lake0: #cadbe4; --lake1: #7c9cb1; --hill0: #2f4f63; --hill1: #1f394a;
+}
+[data-theme="dark"] {
+  --text: #fafafd; --text-2: #c8c9d2; --sep: rgba(255,255,255,.13);
+  --accent: #0a84ff; --focus: rgba(10,132,255,.6); --menu-hl: #0a6cf0;
+  --orange: #ff9f0a; --orange-text: #ffaf4d; --track: rgba(255,255,255,.14); --mon: #98989f;
+  --hover: rgba(255,255,255,.08); --press: rgba(255,255,255,.13);
+  --ctl: rgba(255,255,255,.12); --ctl-hover: rgba(255,255,255,.18); --ctl-press: rgba(255,255,255,.24); --ctl-line: rgba(0,0,0,.45);
+  --switch-off: rgba(255,255,255,.17);
+  --glass: rgba(33,33,40,.64); --glass-hi: rgba(255,255,255,.17); --glass-rim: rgba(255,255,255,.06); --glass-line: rgba(0,0,0,.6); --sheen: rgba(255,255,255,.07);
+  --menu: rgba(40,40,47,.985);
+  --win: #1f1f22; --group: #2a2a2e; --group-line: rgba(255,255,255,.06);
+  --mb-text: #fff; --mb-bg: rgba(8,8,22,.2); --mb-hl: rgba(255,255,255,.2);
+  --mark-bg: #f1f1f3; --mark-fg: #131315;
+  /* dusk wallpaper */
+  --sky0: #0e1330; --sky1: #2e2957; --sky2: #cf7c66; --sun: #ffa56c; --sun-core: #ffd6a3;
+  --cloud: #f0a39c; --cloud-o: .3; --stars: .9; --haze: #c8857f; --haze-o: .38;
+  --r1a: #6b4c78; --r1b: #573f69; --r2a: #4c3963; --r2b: #3d3157; --r3a: #342b4d; --r3b: #2a2542; --r4a: #241f3a; --r4b: #1b1830;
+  --lake0: #8d5b72; --lake1: #221e39; --hill0: #15132a; --hill1: #0c0b1c;
+}
+@media (prefers-contrast: more) {
+  :root { --glass: rgba(250,250,252,.94); --text-2: #3f3f45; }
+  [data-theme="dark"] { --glass: rgba(28,28,32,.95); --text-2: #c9c9d0; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root, [data-theme="dark"] { --glass: var(--win); --menu: var(--group); --mb-bg: var(--win); }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --glass: rgba(246,246,249,.97); --menu: rgba(246,246,249,.98); }
+  [data-theme="dark"] { --glass: rgba(34,34,40,.97); --menu: rgba(40,40,46,.98); }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--sky0); }
+body { font: 13px/1.35 var(--font); color: var(--text); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; -webkit-tap-highlight-color: transparent; }
+button, input { font: inherit; color: inherit; }
+button:enabled, input:enabled { cursor: pointer; }
+button[aria-disabled="true"] { cursor: default; }
+::selection { background: color-mix(in srgb, var(--accent) 32%, transparent); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Desktop */
+.wall { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+.wall * { transition: stop-color .8s ease, fill .8s ease, opacity .8s ease; }
+#stage { position: fixed; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; }
+
+.menubar { position: absolute; inset: 0 0 auto; height: 26px; z-index: 5; display: flex; align-items: center; justify-content: space-between; padding: 0 8px 0 14px; color: var(--mb-text); background: var(--mb-bg); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); font-size: 13px; transition: color .6s, background .6s; }
+.mb-left { display: flex; gap: 19px; white-space: nowrap; overflow: hidden; }
+.mb-left b { font-weight: 700; }
+.mb-right { display: flex; align-items: center; gap: 2px; }
+.mb-item { height: 22px; min-width: 30px; padding: 0 7px; border: 0; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; background: transparent; color: inherit; }
+button.mb-item:hover, .mb-item.on { background: var(--mb-hl); }
+.mb-item svg { width: 16px; height: 16px; }
+.mb-item .wifi { width: 17px; height: 13px; }
+.mb-item .batt { width: 25px; height: 12px; }
+.mb-clock { padding: 0 6px 0 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.desk-icon { position: absolute; top: 46px; right: 20px; width: 96px; padding: 6px 4px; border: 0; border-radius: 10px; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 5px; color: #fff; font-size: 12px; font-weight: 500; text-shadow: 0 1px 3px rgba(0,0,0,.65); animation: fade-in .3s ease-out; }
+.desk-icon svg { width: 64px; height: 64px; filter: drop-shadow(0 6px 10px rgba(0,0,0,.3)); }
+.desk-icon span { padding: 1px 5px; border-radius: 4px; }
+.desk-icon:hover svg { filter: drop-shadow(0 6px 10px rgba(0,0,0,.3)) brightness(1.06); }
+.desk-icon:focus-visible { outline: none; }
+.desk-icon:focus-visible svg { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 16px; }
+.desk-icon:focus-visible span { background: var(--menu-hl); text-shadow: none; }
+
+/* Glass popover */
+.popover { position: absolute; top: 31px; left: 8px; z-index: 20; width: min(392px, calc(100% - 16px)); max-height: calc(100% - 39px); display: flex; flex-direction: column; border-radius: 18px; outline: none; color: var(--text);
+  background: linear-gradient(180deg, var(--sheen), transparent 140px), var(--glass);
+  -webkit-backdrop-filter: blur(30px) saturate(1.9); backdrop-filter: blur(30px) saturate(1.9);
+  box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 0 0 1px var(--glass-rim), 0 0 0 .5px var(--glass-line), 0 26px 60px -18px rgba(8,14,34,.5), 0 8px 22px -10px rgba(8,14,34,.25);
+  transform-origin: var(--ox, 50%) 0; transition: background .5s ease; }
+.popover.in { animation: pop-in .24s cubic-bezier(.16,1,.3,1); }
+.popover.out { animation: pop-out .13s ease-in forwards; pointer-events: none; }
+@keyframes pop-in { from { opacity: 0; transform: translateY(-6px) scale(.965); } to { opacity: 1; transform: none; } }
+@keyframes pop-out { to { opacity: 0; transform: translateY(-3px) scale(.985); } }
+@keyframes fade-in { from { opacity: 0; } }
+
+.pop-head { display: flex; align-items: center; gap: 7px; padding: 14px 16px 12px; border-bottom: 1px solid var(--sep); }
+.pop-titles { flex: 1; min-width: 0; }
+.pop-head h1 { margin: 0; font-size: 15px; font-weight: 650; letter-spacing: -.012em; }
+.pop-status { margin: 2px 0 0; font-size: 11.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.pop-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 16px; scrollbar-width: thin; scrollbar-color: var(--track) transparent; }
+.pop-foot { display: flex; align-items: center; gap: 1px; padding: 7px 9px 8px; border-top: 1px solid var(--sep); }
+.pop-head.detail { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 10px 13px; }
+.pop-head.detail #back-btn { justify-self: start; padding: 0 4px; }
+.pop-head.detail #demo-btn { justify-self: end; }
+.pop-head.detail h1 { text-align: center; text-wrap: balance; }
+#pop-title, .pop-status { overflow-wrap: anywhere; }
+#settings-btn svg { width: 15px; height: 15px; }
+
+.rows, .dry-list { list-style: none; margin: 0; padding: 0; }
+.row { position: relative; display: grid; grid-template-columns: 18px minmax(0,1fr); column-gap: 10px; padding: 12px 0 11px; }
+.row + .row { border-top: 1px solid var(--sep); }
+.row.flash::before { content: ""; position: absolute; inset: 3px -10px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 15%, transparent); animation: flash 1.8s ease-out forwards; pointer-events: none; }
+@keyframes flash { 0% { opacity: 0; } 12% { opacity: 1; } 100% { opacity: 0; } }
+.mark { width: 18px; height: 18px; margin-top: 1px; }
+.row-head { display: flex; align-items: center; gap: 8px; min-height: 20px; }
+.row-title { flex: 1; min-width: 0; margin: 0; font-size: 13px; font-weight: 600; text-wrap: balance; }
+.pct { font-size: 12.5px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pct.low { color: var(--orange-text); }
+.ctl { flex: none; width: 32px; display: inline-flex; align-items: center; justify-content: flex-end; }
+.models { display: inline-flex; align-items: center; gap: 3px; padding: 2px 4px; margin: -2px 0; border: 0; background: transparent; border-radius: 6px; }
+.models:hover { background: var(--hover); }
+.models:active, .models[aria-expanded="true"] { background: var(--press); }
+.models svg { width: 13px; height: 13px; transition: transform .16s; }
+.models[aria-expanded="true"] svg { transform: rotate(180deg); }
+.other-models { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--sep); }
+.other-models .row-head { justify-content: space-between; font-size: 12.5px; }
+.other-models b { font-weight: 600; }
+.other-models .note { text-wrap: pretty; }
+.bar { height: 4px; margin: 8px 0 7px; border-radius: 2px; background: var(--track); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .6s cubic-bezier(.16,1,.3,1), background .3s; }
+.bar.mon i { background: var(--mon); }
+.bar.low i { background: var(--orange); }
+@media (prefers-reduced-motion: no-preference) {
+  .popover.intro .bar i { transform-origin: left; animation: fill-in .6s cubic-bezier(.16,1,.3,1) both; }
+  @keyframes fill-in { from { transform: scaleX(0); } }
+}
+.reset { margin: 0; font-size: 12px; font-variant-numeric: tabular-nums; }
+.reset b { font-weight: 600; }
+.reset span { color: var(--text-2); }
+.reset .kick-time { white-space: nowrap; }
+.decision { display: flex; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.decision > :first-child { min-width: 0; }
+.decision .kick-now { flex: none; }
+.note { margin: 3px 0 0; font-size: 11.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.warn { margin: 5px 0 0; display: flex; gap: 6px; align-items: flex-start; font-size: 12px; }
+.warn svg { width: 14px; height: 14px; flex: none; margin-top: 1px; }
+
+.dry-head { margin: 0; padding: 12px 0; font-size: 12px; color: var(--text-2); text-wrap: pretty; }
+.dry-list li { display: grid; grid-template-columns: 18px minmax(0,1fr); column-gap: 10px; padding: 12px 0; border-top: 1px solid var(--sep); }
+.dry-list h2 { margin: 0; font-size: inherit; font-weight: 600; }
+.dry-list span { display: block; margin-top: 3px; line-height: 1.4; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-2); }
+
+/* Controls */
+.pill { height: 24px; padding: 0 10px; border: 0; border-radius: 12px; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-size: 12px; font-weight: 500; color: var(--text); background: var(--ctl); box-shadow: 0 0 0 .5px var(--ctl-line), 0 1px 1.5px rgba(0,0,0,.08); transition: background .15s; }
+.pill:hover:not(:disabled) { background: var(--ctl-hover); }
+.pill:active:not(:disabled) { background: var(--ctl-press); }
+.pill:disabled { opacity: .45; }
+.pill svg { width: 10px; height: 10px; }
+.pill .chev { width: 9px; height: 9px; margin-right: -2px; opacity: .7; }
+.pill.lg { height: 26px; padding: 0 13px; font-size: 13px; font-weight: 400; border-radius: 13px; }
+.pill.lg svg { width: 13px; height: 13px; }
+.tb { height: 28px; padding: 0 8px; border: 0; border-radius: 8px; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; background: transparent; color: var(--text); font-size: 13px; transition: background .12s; }
+.tb:hover:not(:disabled) { background: var(--hover); }
+.tb:active:not(:disabled) { background: var(--press); }
+.tb:disabled { opacity: .4; }
+.tb svg { width: 14px; height: 14px; }
+.tb.icon { width: 30px; padding: 0; justify-content: center; }
+.tb.icon svg { width: 16px; height: 16px; }
+.spacer { flex: 1; }
+.spin svg { animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.switch { -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 30px; height: 18px; margin: 0; border-radius: 9px; background: var(--switch-off); box-shadow: inset 0 0 0 .5px rgba(0,0,0,.06); transition: background .2s; }
+.switch::before { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.28), 0 0 0 .5px rgba(0,0,0,.05); transition: transform .22s cubic-bezier(.3,.8,.25,1); }
+.switch:checked { background: var(--accent); }
+.switch:checked::before { transform: translateX(12px); }
+.switch:disabled { opacity: .45; }
+.switch:focus-visible { outline-offset: 2px; }
+
+.slider { -webkit-appearance: none; appearance: none; width: 150px; height: 22px; margin: 0; background: transparent; --p: 16.6%; }
+.slider::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--accent) var(--p), var(--track) var(--p)); }
+.slider::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -8px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 .5px rgba(0,0,0,.16), 0 1px 4px rgba(0,0,0,.24); }
+.slider::-moz-range-track { height: 4px; border-radius: 2px; background: var(--track); }
+.slider::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
+.slider::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 .5px rgba(0,0,0,.16), 0 1px 4px rgba(0,0,0,.24); }
+.slider:focus-visible { outline-offset: 3px; border-radius: 6px; }
+
+.stepper { display: flex; flex-direction: column; border-radius: 6px; overflow: hidden; background: var(--ctl); box-shadow: 0 0 0 .5px var(--ctl-line), 0 1px 1.5px rgba(0,0,0,.08); }
+.stepper button { width: 17px; height: 12px; padding: 0; border: 0; display: grid; place-items: center; background: transparent; }
+.stepper button:hover:not(:disabled) { background: var(--hover); }
+.stepper button:disabled { opacity: .35; }
+.stepper svg { width: 8px; height: 5px; }
+
+/* Demo menu */
+.menu { position: absolute; z-index: 40; min-width: 214px; overflow-y: auto; padding: 5px; border-radius: 12px; background: var(--menu); -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: blur(28px) saturate(1.8); box-shadow: inset 0 1px 0 var(--glass-hi), 0 0 0 .5px var(--glass-line), 0 14px 36px -10px rgba(0,0,0,.4); animation: fade-in .12s ease-out; }
+.menu-label { padding: 4px 10px 3px 27px; font-size: 11px; font-weight: 600; color: var(--text-2); }
+.menu [role^="menuitem"] { width: 100%; height: 24px; padding: 0 12px 0 7px; border: 0; border-radius: 6px; display: flex; align-items: center; gap: 6px; background: transparent; text-align: left; font-size: 13px; outline: none; }
+.menu [role^="menuitem"]:hover:not([aria-disabled="true"]), .menu [role^="menuitem"]:focus:not([aria-disabled="true"]) { background: var(--menu-hl); color: #fff; }
+.menu [aria-disabled="true"] { opacity: .4; }
+.menu .check { width: 14px; height: 14px; flex: none; visibility: hidden; }
+.menu [aria-checked="true"] .check { visibility: visible; }
+.menu hr { height: 1px; margin: 5px 9px; border: 0; background: var(--sep); }
+
+/* Settings */
+#settings-panel { padding: 4px 0 12px; }
+#settings-panel .group { background: color-mix(in srgb, var(--group) 78%, transparent); }
+#settings-panel .slider { width: 116px; }
+#settings-panel .frow { min-height: 37px; padding: 7px 11px; }
+.sec-title { margin: 8px 0 8px 2px; font-size: 13px; font-weight: 650; }
+.group { border-radius: 10px; background: var(--group); box-shadow: 0 0 0 .5px var(--group-line), 0 .5px 1px rgba(0,0,0,.04); }
+.frow { min-height: 42px; padding: 7px 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.frow + .frow, .conn + .conn { border-top: 1px solid var(--sep); }
+.frow label, .frow > span { flex: 1 1 auto; }
+.grace { display: flex; align-items: center; gap: 10px; }
+.grace output { min-width: 46px; text-align: right; font-variant-numeric: tabular-nums; }
+.foot { margin: 8px 2px 16px; font-size: 12px; line-height: 1.42; color: var(--text-2); }
+.power-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin: 0 2px 8px; }
+.power-head .sec-title { margin: 0; }
+.power-head output { font-size: 12px; color: var(--text-2); }
+.power-group .frow { flex-wrap: nowrap; padding-block: 9px; }
+.power-group small { display: block; margin-top: 2px; color: var(--text-2); font-size: 12px; line-height: 1.35; }
+#settings-panel > .foot:last-child { margin-bottom: 0; }
+#settings-panel .conn { padding-block: 8px; }
+.conn { padding: 10px 12px; display: grid; grid-template-columns: 18px minmax(0,1fr); column-gap: 10px; }
+.conn .mark { width: 16px; height: 16px; margin-top: 1px; }
+.conn-head { display: flex; justify-content: space-between; gap: 10px; }
+.conn-head b { font-weight: 500; }
+.conn-status { font-size: 12px; color: var(--text-2); white-space: nowrap; }
+.conn-status.bad { color: var(--orange-text); }
+.conn-path { margin: 2px 0 0; font-family: var(--mono); font-size: 11px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: text; -webkit-user-select: text; }
+.conn-guide { margin: 4px 0 0; font-size: 12px; }
+.win-bar { flex: none; padding: 10px 16px 12px; display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--sep); }
+
+/* Activity shares the same scroll view, toolbar and back navigation as Settings. */
+.pop-body.activity { max-height: 420px; }
+.pop-body.activity:focus-visible { outline-offset: -3px; }
+#activity-count { margin: 0 7px; color: var(--text-2); font-size: 12px; }
+.act-list { margin: 0 -6px; padding: 0 0 10px; list-style: none; }
+.act-day { padding: 12px 6px 4px; font-size: 12px; font-weight: 600; color: var(--text-2); }
+.act + .act-day { margin-top: 6px; border-top: 1px solid var(--sep); }
+.act { padding: 8px 6px; display: grid; grid-template-columns: 16px minmax(0,1fr) auto; column-gap: 10px; border-radius: 8px; }
+.act:hover { background: var(--hover); }
+.act svg { width: 16px; height: 16px; margin-top: 1px; }
+.act .clock { color: var(--text-2); }
+.act-who { margin: 0; font-weight: 500; }
+.act-msg { margin: 1px 0 0; font-size: 12px; color: var(--text-2); }
+.act.is-warn .act-msg { color: var(--text); }
+.act time { padding-top: 1px; font-size: 11px; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.act.new { animation: fade-in .4s ease-out; }
+.empty { min-height: 202px; display: grid; place-content: center; justify-items: center; gap: 4px; padding: 24px; text-align: center; color: var(--text-2); }
+.empty svg { width: 30px; height: 30px; margin-bottom: 6px; }
+.empty b { color: var(--text); font-size: 15px; font-weight: 600; }
+.empty p { margin: 0; max-width: 30ch; font-size: 12px; }
+
+@media (max-width: 720px) { .mb-left span { display: none; } }
+@media (max-width: 440px) {
+  .mb-deco { display: none; }
+  .pop-head { display: grid; grid-template-columns: 1fr auto auto; row-gap: 0; padding: 12px 14px 10px; }
+  .pop-titles { display: contents; }
+  .pop-status { grid-row: 2; grid-column: 1 / -1; }
+  .pop-body { padding: 0 14px; }
+  .win-bar { padding: 11px 14px 12px; }
+  .conn-head { flex-wrap: wrap; gap: 2px 8px; }
+  .grace { flex: 1 1 185px; }
+  .slider { min-width: 0; flex: 1; }
+  .frow label { flex: 1; }
+  .pop-foot { padding-inline: 7px; }
+  .tb { padding: 0 6px; }
+}
+@media (max-width: 370px) {
+  .pop-head.detail { display: flex; justify-content: space-between; padding: 9px 10px; }
+  .pop-head.detail h1 { font-size: 13px; }
+  #settings-btn svg { display: none; }
+  .pop-head { padding-inline: 10px; gap: 3px; }
+  .pop-head h1 { font-size: 14px; }
+  .pill { padding: 0 6px; gap: 3px; font-size: 11.5px; }
+  .tb { font-size: 12px; padding: 0 4px; }
+  .pill.lg { padding: 0 8px; font-size: 12px; }
+  .win-bar { padding-inline: 10px; gap: 3px; }
+  .pop-body { padding-inline: 11px; }
+  .row { column-gap: 7px; }
+  .row-head { gap: 4px; }
+  .row-title { font-size: 12.5px; }
+  .pct { font-size: 12px; }
+  .mb-clock { padding-inline: 4px; }
+}
+@media (pointer: coarse) {
+  .mb-item { min-width: 36px; height: 26px; }
+  .tb, .menu [role^="menuitem"] { height: 34px; }
+  .pill { min-height: 30px; }
+  .stepper button { width: 28px; height: 22px; }
+  .switch::after { content: ""; position: absolute; inset: -9px -5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .popover.out { visibility: hidden; }
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="g-ag" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4285f4"/><stop offset=".36" stop-color="#34a853"/><stop offset=".66" stop-color="#fbbc04"/><stop offset="1" stop-color="#ea4335"/></linearGradient>
+    <mask id="mk-bolt" maskUnits="userSpaceOnUse" x="0" y="0" width="16" height="16"><rect width="16" height="16" fill="#fff"/><path d="M8.9 3.3 5.1 8.9h2.5l-.5 3.8 3.8-5.6H8.4z" fill="#000"/></mask>
+    <mask id="mk-warn" maskUnits="userSpaceOnUse" x="0" y="0" width="16" height="16"><rect width="16" height="16" fill="#fff"/><rect x="7.3" y="5.4" width="1.4" height="4.6" rx=".7" fill="#000"/><circle cx="8" cy="12" r=".85" fill="#000"/></mask>
+  </defs>
+  <symbol id="i-run" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor" mask="url(#mk-bolt)"/></symbol>
+  <symbol id="i-paused" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="5.75" y="5.3" width="1.5" height="5.4" rx=".6" fill="currentColor"/><rect x="8.75" y="5.3" width="1.5" height="5.4" rx=".6" fill="currentColor"/></symbol>
+  <symbol id="i-attn" viewBox="0 0 16 16"><path d="M6.9 2.3a1.27 1.27 0 0 1 2.2 0l5.8 10.1a1.27 1.27 0 0 1-1.1 1.9H2.2a1.27 1.27 0 0 1-1.1-1.9Z" fill="currentColor" mask="url(#mk-warn)"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 16 16"><path d="M6.9 2.3a1.27 1.27 0 0 1 2.2 0l5.8 10.1a1.27 1.27 0 0 1-1.1 1.9H2.2a1.27 1.27 0 0 1-1.1-1.9Z" fill="#ffc21a"/><rect x="7.3" y="5.4" width="1.4" height="4.6" rx=".7" fill="#1d1d1f"/><circle cx="8" cy="12" r=".85" fill="#1d1d1f"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12.33 6A5 5 0 1 1 8 3.5"/><path d="M6.3 1.6 8.3 3.5 6.3 5.4"/></g></symbol>
+  <symbol id="i-gear" viewBox="0 0 16 16"><g fill="none" stroke="currentColor"><circle cx="8" cy="8" r="5.6" stroke-width="2.1" stroke-dasharray="2.2 2.2"/><circle cx="8" cy="8" r="4.3" stroke-width="1.5"/><circle cx="8" cy="8" r="1.7" stroke-width="1.4"/></g></symbol>
+  <symbol id="i-pause" viewBox="0 0 16 16"><rect x="3.6" y="2.6" width="3" height="10.8" rx="1" fill="currentColor"/><rect x="9.4" y="2.6" width="3" height="10.8" rx="1" fill="currentColor"/></symbol>
+  <symbol id="i-play" viewBox="0 0 16 16"><path d="M4.4 3.1v9.8a1 1 0 0 0 1.5.86l8.1-4.9a1 1 0 0 0 0-1.72L5.9 2.24A1 1 0 0 0 4.4 3.1Z" fill="currentColor"/></symbol>
+  <symbol id="i-back" viewBox="0 0 16 16"><path d="M9.8 3.2 5 8l4.8 4.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-down" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16"><path d="M3.4 8.4 6.5 11.4 12.6 4.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 4.6V8l2.3 1.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-half" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.8a6.2 6.2 0 0 0 0 12.4Z" fill="currentColor"/></symbol>
+  <symbol id="i-up-s" viewBox="0 0 10 6"><path d="M1.5 4.6 5 1.4l3.5 3.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-down-s" viewBox="0 0 10 6"><path d="M1.5 1.4 5 4.6l3.5-3.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="m-codex" viewBox="0 0 16 16"><rect x=".5" y=".5" width="15" height="15" rx="4" style="fill:var(--mark-bg)"/><g fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--mark-fg)"><path d="M4.7 5.2 7.5 8l-2.8 2.8"/><path d="M8.8 10.9h2.7"/></g></symbol>
+  <symbol id="m-ag" viewBox="0 0 16 16"><path d="M3.2 13.6C3.2 7.2 5.3 2.8 8 2.8s4.8 4.4 4.8 10.8" fill="none" stroke="url(#g-ag)" stroke-width="2.5" stroke-linecap="round"/></symbol>
+  <symbol id="m-claude" viewBox="0 0 16 16"><path d="M8 8 14.8 8M8 8 13.37 11.1M8 8 11.45 13.98M8 8 8 14.3M8 8 4.6 13.89M8 8 2.72 11.05M8 8 1.1 8M8 8 2.54 4.85M8 8 4.65 2.2M8 8 8 1.8M8 8 11.45 2.02M8 8 13.54 4.8" stroke="#d97757" stroke-width="1.75" stroke-linecap="round"/></symbol>
+</svg>
+
+<svg class="wall" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="w-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--sky0)"/><stop offset=".42" style="stop-color:var(--sky1)"/><stop offset=".62" style="stop-color:var(--sky2)"/></linearGradient>
+    <radialGradient id="w-sun" cx="560" cy="600" r="560" gradientUnits="userSpaceOnUse"><stop offset="0" style="stop-color:var(--sun);stop-opacity:.95"/><stop offset=".14" style="stop-color:var(--sun);stop-opacity:.7"/><stop offset=".45" style="stop-color:var(--sun);stop-opacity:.24"/><stop offset="1" style="stop-color:var(--sun);stop-opacity:0"/></radialGradient>
+    <linearGradient id="w-r1" x1="0" y1="550" x2="0" y2="700" gradientUnits="userSpaceOnUse"><stop offset="0" style="stop-color:var(--r1a)"/><stop offset="1" style="stop-color:var(--r1b)"/></linearGradient>
+    <linearGradient id="w-r2" x1="0" y1="615" x2="0" y2="780" gradientUnits="userSpaceOnUse"><stop offset="0" style="stop-color:var(--r2a)"/><stop offset="1" style="stop-color:var(--r2b)"/></linearGradient>
+    <linearGradient id="w-r3" x1="0" y1="690" x2="0" y2="860" gradientUnits="userSpaceOnUse"><stop offset="0" style="stop-color:var(--r3a)"/><stop offset="1" style="stop-color:var(--r3b)"/></linearGradient>
+    <linearGradient id="w-r4" x1="0" y1="760" x2="0" y2="900" gradientUnits="userSpaceOnUse"><stop offset="0" style="stop-color:var(--r4a)"/><stop offset="1" style="stop-color:var(--r4b)"/></linearGradient>
+    <linearGradient id="w-haze" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--haze);stop-opacity:0"/><stop offset="1" style="stop-color:var(--haze);stop-opacity:var(--haze-o)"/></linearGradient>
+    <linearGradient id="w-lake" x1="0" y1="868" x2="0" y2="1000" gradientUnits="userSpaceOnUse"><stop offset="0" style="stop-color:var(--lake0)"/><stop offset="1" style="stop-color:var(--lake1)"/></linearGradient>
+    <linearGradient id="w-refl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--sun-core);stop-opacity:.75"/><stop offset="1" style="stop-color:var(--sun-core);stop-opacity:0"/></linearGradient>
+    <linearGradient id="w-hill" x1="0" y1="820" x2="0" y2="1000" gradientUnits="userSpaceOnUse"><stop offset="0" style="stop-color:var(--hill0)"/><stop offset="1" style="stop-color:var(--hill1)"/></linearGradient>
+    <filter id="w-soft" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="14"/></filter>
+    <filter id="w-blur" x="-50%" y="-20%" width="200%" height="140%"><feGaussianBlur stdDeviation="6"/></filter>
+  </defs>
+  <rect width="1600" height="1000" fill="url(#w-sky)"/>
+  <g fill="#fff" style="opacity:var(--stars)">
+    <circle cx="120" cy="90" r="1.2"/><circle cx="310" cy="150" r=".9"/><circle cx="455" cy="70" r="1.4"/><circle cx="610" cy="190" r="1"/><circle cx="760" cy="110" r="1.1"/><circle cx="880" cy="230" r=".8"/><circle cx="1010" cy="80" r="1.3"/><circle cx="1180" cy="170" r=".9"/><circle cx="1330" cy="260" r="1.1"/><circle cx="1470" cy="120" r="1.4"/><circle cx="220" cy="280" r=".8"/><circle cx="1560" cy="300" r=".9"/>
+  </g>
+  <circle cx="560" cy="600" r="560" fill="url(#w-sun)"/>
+  <g filter="url(#w-soft)" style="opacity:var(--cloud-o)">
+    <ellipse cx="1010" cy="318" rx="380" ry="20" style="fill:var(--cloud)"/>
+    <ellipse cx="1240" cy="372" rx="250" ry="13" style="fill:var(--cloud)"/>
+    <ellipse cx="330" cy="436" rx="300" ry="15" style="fill:var(--cloud)"/>
+    <ellipse cx="780" cy="480" rx="220" ry="10" style="fill:var(--cloud)"/>
+  </g>
+  <circle cx="560" cy="598" r="36" style="fill:var(--sun-core)"/>
+  <path d="M0 610C140 585 260 560 400 572S640 610 780 590 1040 540 1200 556 1460 600 1600 580V1000H0Z" fill="url(#w-r1)"/>
+  <path d="M0 660C120 640 230 618 360 630S560 676 720 664 980 612 1140 628 1420 680 1600 650V1000H0Z" fill="url(#w-r2)"/>
+  <rect y="600" width="1600" height="150" fill="url(#w-haze)"/>
+  <path d="M0 700C160 690 280 720 420 742S700 700 860 716 1120 770 1300 748 1520 700 1600 706V1000H0Z" fill="url(#w-r3)"/>
+  <path d="M0 772C180 762 300 800 470 820S760 792 900 806 1180 850 1380 830 1560 800 1600 804V1000H0Z" fill="url(#w-r4)"/>
+  <rect y="868" width="1600" height="132" fill="url(#w-lake)"/>
+  <rect x="528" y="868" width="64" height="120" fill="url(#w-refl)" filter="url(#w-blur)"/>
+  <path d="M470 882h180M498 898h124M526 915h68M542 934h36" stroke-linecap="round" stroke-width="2" style="stroke:var(--sun-core);opacity:.45"/>
+  <path d="M0 850C130 846 250 872 370 916S520 990 580 1000H0Z" fill="url(#w-hill)"/>
+  <path d="M1600 822C1470 830 1330 872 1210 926S1070 992 1030 1000H1600Z" fill="url(#w-hill)"/>
+</svg>
+
+<div id="stage">
+  <nav class="menubar" aria-label="Menu bar">
+    <div class="mb-left" aria-hidden="true"><b>Finder</b><span>File</span><span>Edit</span><span>View</span><span>Go</span><span>Window</span><span>Help</span></div>
+    <div class="mb-right">
+      <button id="health-btn" class="mb-item" aria-haspopup="dialog" aria-expanded="false" aria-controls="pop"><svg aria-hidden="true"><use id="health-use" href="#i-run"/></svg></button>
+      <span class="mb-item mb-deco" aria-hidden="true"><svg class="wifi" viewBox="0 0 18 14"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M1.6 5.2a10.5 10.5 0 0 1 14.8 0"/><path d="M4.3 8a6.6 6.6 0 0 1 9.4 0"/></g><circle cx="9" cy="11.4" r="1.7" fill="currentColor"/></svg></span>
+      <span class="mb-item mb-deco" aria-hidden="true"><svg class="batt" viewBox="0 0 26 13"><rect x=".75" y=".75" width="21.5" height="11.5" rx="3.4" fill="none" stroke="currentColor" stroke-opacity=".5" stroke-width="1.1"/><rect x="2.6" y="2.6" width="14.2" height="7.8" rx="1.8" fill="currentColor"/><rect x="23.3" y="4.3" width="1.7" height="4.4" rx=".85" fill="currentColor" fill-opacity=".5"/></svg></span>
+      <button id="theme-btn" class="mb-item"><svg aria-hidden="true"><use href="#i-half"/></svg></button>
+      <span id="clock" class="mb-clock"></span>
+    </div>
+  </nav>
+
+  <button id="desk-icon" class="desk-icon" hidden aria-label="Open Window Kicker">
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <defs><linearGradient id="g-app" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#4d8bff"/><stop offset="1" stop-color="#1c2a78"/></linearGradient><linearGradient id="g-app-hi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+      <rect x="4" y="4" width="56" height="56" rx="13.5" fill="url(#g-app)"/>
+      <rect x="4" y="4" width="56" height="56" rx="13.5" fill="url(#g-app-hi)"/>
+      <rect x="4.5" y="4.5" width="55" height="55" rx="13" fill="none" stroke="#fff" stroke-opacity=".3"/>
+      <use href="#i-run" x="16" y="16" width="32" height="32" color="#fff"/>
+    </svg>
+    <span>Window Kicker</span>
+  </button>
+
+  <section id="pop" class="popover" role="dialog" aria-labelledby="pop-title" tabindex="-1" hidden>
+    <header class="pop-head">
+      <button id="back-btn" class="tb" hidden><svg aria-hidden="true"><use href="#i-back"/></svg>Back</button>
+      <div class="pop-titles">
+        <h1 id="pop-title">Window Kicker</h1>
+        <p id="pop-status" class="pop-status" role="status"></p>
+      </div>
+      <button id="demo-btn" class="pill" aria-haspopup="menu" aria-expanded="false" aria-controls="demo-menu" title="Choose a demo scenario or skip ahead">Sample data<svg class="chev" aria-hidden="true"><use href="#i-down"/></svg></button>
+      <button id="pause-btn" class="pill"><svg aria-hidden="true"><use id="pause-use" href="#i-pause"/></svg><span id="pause-label">Pause All</span></button>
+    </header>
+    <div class="pop-body">
+      <ul id="rows" class="rows" aria-label="Subscriptions"></ul>
+      <section id="dry" hidden>
+        <p class="dry-head">Viewing this sends no prompts. Timers keep running.<span id="wait-help"></span></p>
+        <ul id="dry-list" class="dry-list"></ul>
+      </section>
+      <section id="activity-panel" aria-label="Activity" hidden>
+        <ul id="act-list" class="act-list" aria-label="Events, newest first"></ul>
+        <div id="act-empty" class="empty" hidden>
+          <svg aria-hidden="true"><use href="#i-clock"/></svg>
+          <b>No activity yet</b>
+          <p>Subscription changes, kickoffs and pauses will appear here.</p>
+        </div>
+      </section>
+      <section id="settings-panel" aria-label="Settings" hidden>
+        <h2 class="sec-title">General</h2>
+        <div class="group">
+          <div class="frow"><label for="login-sw">Open at Login</label><input id="login-sw" class="switch" type="checkbox" role="switch"></div>
+          <div class="frow">
+            <span id="grace-label">Grace period</span>
+            <div class="grace">
+              <input id="grace" class="slider" type="range" min="0" max="60" step="1" value="10" aria-labelledby="grace-label" aria-describedby="grace-explain">
+              <output id="grace-out" for="grace">10 min</output>
+              <div class="stepper"><button id="grace-up" aria-label="Increase grace period by one minute"><svg aria-hidden="true"><use href="#i-up-s"/></svg></button><button id="grace-down" aria-label="Decrease grace period by one minute"><svg aria-hidden="true"><use href="#i-down-s"/></svg></button></div>
+            </div>
+          </div>
+        </div>
+        <p id="grace-explain" class="foot"></p>
+        <div class="power-head">
+          <h2 class="sec-title" id="power-title">Power</h2>
+          <output id="power-status" for="awake-sw lid-sw" aria-live="polite"></output>
+        </div>
+        <div class="group power-group" role="group" aria-labelledby="power-title" aria-describedby="power-note">
+          <div class="frow">
+            <div>
+              <label for="awake-sw">Keep Mac Awake</label>
+              <small id="awake-help"></small>
+            </div>
+            <input id="awake-sw" class="switch" type="checkbox" role="switch" aria-describedby="awake-help">
+          </div>
+          <div class="frow">
+            <div>
+              <label for="lid-sw">Keep Awake with Lid Closed</label>
+              <small id="lid-help">Keep the Mac and its built-in screen on without an external monitor.</small>
+            </div>
+            <input id="lid-sw" class="switch" type="checkbox" role="switch" aria-describedby="lid-help power-note">
+          </div>
+        </div>
+        <p class="foot" id="power-note">Preview only. On a real Mac, closing the lid can still turn off the screen or put the Mac to sleep.</p>
+        <h2 class="sec-title">Connections</h2>
+        <div id="conns" class="group"></div>
+        <p class="foot">Sample accounts only. Your Mac’s settings won’t change.</p>
+      </section>
+    </div>
+    <footer id="main-footer" class="pop-foot">
+      <button id="refresh-btn" class="tb icon" aria-label="Refresh usage" title="Refresh usage"><svg aria-hidden="true"><use href="#i-refresh"/></svg></button>
+      <button id="dry-btn" class="tb" title="See what will happen without sending a prompt" aria-controls="dry">Kickoff Preview</button>
+      <button id="activity-btn" class="tb" aria-controls="activity-panel">Activity</button>
+      <span id="activity-count" hidden></span>
+      <span class="spacer"></span>
+      <button id="settings-btn" class="tb" aria-controls="settings-panel"><svg aria-hidden="true"><use href="#i-gear"/></svg>Settings</button>
+      <button id="quit-btn" class="tb" title="Quit Window Kicker and stop all checks">Quit</button>
+    </footer>
+    <footer id="settings-footer" class="win-bar" hidden>
+      <button id="reset-btn" class="pill lg">Reset Demo Data</button>
+      <span class="spacer"></span>
+      <button id="check-btn" class="pill lg"><svg aria-hidden="true"><use href="#i-refresh"/></svg>Check Connections</button>
+    </footer>
+  </section>
+
+  <div id="demo-menu" class="menu" role="menu" aria-labelledby="demo-btn" hidden>
+    <div class="menu-label" aria-hidden="true">Demo scenarios</div>
+    <button role="menuitemradio" tabindex="-1" data-scenario="use"><svg class="check" aria-hidden="true"><use href="#i-check"/></svg>In use</button>
+    <button role="menuitemradio" tabindex="-1" data-scenario="fresh"><svg class="check" aria-hidden="true"><use href="#i-check"/></svg>First launch</button>
+    <button role="menuitemradio" tabindex="-1" data-scenario="idle"><svg class="check" aria-hidden="true"><use href="#i-check"/></svg>Unused windows</button>
+    <button role="menuitemradio" tabindex="-1" data-scenario="limits"><svg class="check" aria-hidden="true"><use href="#i-check"/></svg>Usage limits</button>
+    <button role="menuitemradio" tabindex="-1" data-scenario="failure"><svg class="check" aria-hidden="true"><use href="#i-check"/></svg>Connection errors</button>
+    <hr>
+    <button role="menuitem" tabindex="-1" data-action="skip"><svg class="check" aria-hidden="true"></svg>Skip to Next Change</button>
+    <button role="menuitem" tabindex="-1" data-action="reset"><svg class="check" aria-hidden="true"></svg>Reset Demo Data</button>
+  </div>
+
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const MIN = 6e4, HOUR = 36e5;
+  // Each switch owns one subscription. Model-specific limits stay inside that subscription.
+  const META = {
+    codex: { title: 'ChatGPT (Codex)', mark: 'm-codex', exe: 'codex' },
+    antigravity: { title: 'Antigravity', mark: 'm-ag', exe: 'agy' },
+    claude: { title: 'Claude', mark: 'm-claude' }
+  };
+  const IDS = Object.keys(META);
+  const ISSUE = {
+    missingTool: 'CLI not found', signIn: 'Sign-in needed', identity: 'Couldn’t verify account',
+    invalidUsage: 'Unexpected quota data', unavailable: 'Couldn’t read usage', timeout: 'Check timed out',
+    unsupportedModel: 'No supported kickoff model', accountChanged: 'Account changed',
+    rejected: 'Eligibility changed before sending'
+  };
+  const HEALTH = { running: ['i-run', 'Running'], paused: ['i-paused', 'Paused'], warning: ['i-attn', 'Needs attention'] };
+
+  // ---------- Clock and formatting ----------
+  let offset = 0;
+  const now = () => Date.now() + offset;
+  const fTime = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+  const fDay = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+  const fWeek = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+  const local = (t, n = now()) => sameDay(t, n) ? fTime.format(t) : `${fDay.format(t)} at ${fTime.format(t)}`;
+  const kickoffTime = (t, n) => (sameDay(t, n) ? 'at ' : 'on ') + local(t, n);
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  function dur(t, n = now()) {
+    const d = (t - n) / 1000;
+    if (!(d > 0)) return 'now';
+    if (d < 60) return '<1m';
+    const m = Math.ceil(d / 60);
+    if (m >= 1440) return `${Math.floor(m / 1440)}d ${Math.floor((m % 1440) / 60)}h`;
+    if (m >= 60) return `${Math.floor(m / 60)}h ${m % 60}m`;
+    return `${m}m`;
+  }
+  function ago(t, n = now()) {
+    const s = (n - t) / 1000;
+    if (s < 60) return 'just now';
+    if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+    if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+    return local(t, n);
+  }
+  function countdown(deadline, n) {
+    const seconds = Math.max(0, Math.ceil((deadline - n) / 1000));
+    if (seconds < 60) return `${seconds}s`;
+    return `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, '0')}s`;
+  }
+  function pct(f) {
+    if (f > 0 && f < .01) return '<1% left';
+    if (f < 1 && f >= .995) return '>99% left';
+    return `${Math.round(f * 100)}% left`;
+  }
+
+  // ---------- Synthetic state ----------
+  const app = {
+    running: true, open: false, login: false,
+    theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  };
+  let S, gen = 0, actVer = 0;
+
+  function build(name) {
+    const t = now();
+    const wk = (rem = .71, secs = 212400) => ({ rem, reset: t + secs * 1000 });
+    const row = o => Object.assign({ session: null, weekly: wk(), issue: null, idleSince: null, lastKick: null, sending: false, awaiting: null }, o);
+    const activity = [];
+    const log = (at, id, msg, warn = false) => activity.push({ t: at, id, msg, warn });
+    const kicked = (id, at) => {
+      log(at - 2000, id, 'Checking again before kickoff');
+      log(at, id, 'Prompt accepted. Waiting for quota confirmation.');
+      log(at + 15000, id, 'Window activation confirmed');
+    };
+    const s = {
+      name, paused: false, enabled: new Set(IDS), grace: 10, checkedAt: t - 40000,
+      view: 'rows', history: [], power: 'default', checking: false, expanded: false, rows: {}, activity
+    };
+    const R = s.rows;
+    switch (name) {
+      case 'use':
+        R.codex = row({ session: { rem: .68, reset: t + 7980e3 }, lastKick: t - 10020e3 });
+        R.antigravity = row({ session: { rem: 1, reset: null }, weekly: wk(.64, 190800), idleSince: t - 6 * MIN, lastKick: t - 5 * HOUR - 6 * MIN });
+        R.claude = row({ session: { rem: .86, reset: t + 3060e3 }, lastKick: t - 5 * HOUR + 3060e3 });
+        IDS.forEach((id, i) => log(t - 15 * HOUR + i * 20000, id, 'Checks and kickoffs turned on'));
+        log(t - 7 * HOUR, 'antigravity', 'Check timed out', true);
+        log(t - 7 * HOUR + 300e3, 'antigravity', 'Usage available again');
+        for (const id of IDS) kicked(id, R[id].lastKick);
+        break;
+      case 'fresh':
+        s.enabled.clear();
+        R.codex = row({ session: { rem: .68, reset: t + 7980e3 } });
+        R.antigravity = row({ session: { rem: .42, reset: t + 13020e3 } });
+        R.claude = row({ session: { rem: .86, reset: t + 3060e3 } });
+        break;
+      case 'idle':
+        // Give each subscription an independent wait, with Claude first in line.
+        IDS.forEach((id, i) => {
+          R[id] = row({ session: { rem: 1, reset: null }, idleSince: t - i * 3 * MIN });
+        });
+        break;
+      case 'limits':
+        R.codex = row({});
+        R.antigravity = row({ session: { rem: 0, reset: t + 13020e3 }, lastKick: t - 4980e3 });
+        R.claude = row({ session: { rem: .86, reset: t + 3060e3 }, weekly: wk(0) });
+        kicked('antigravity', t - 4980e3);
+        break;
+      case 'failure': {
+        const problems = { codex: 'signIn', antigravity: 'timeout', claude: 'unavailable' };
+        for (const id of IDS) {
+          R[id] = row({ weekly: null, issue: problems[id] });
+          log(t - 120e3 + IDS.indexOf(id) * 1500, id, ISSUE[problems[id]], true);
+        }
+        break;
+      }
+    }
+    // The second Antigravity allowance is independent of Gemini and of a direct Claude plan.
+    if (!R.antigravity.issue) R.antigravity.other = {
+      session: { rem: .42, reset: t + 5640e3 }, weekly: wk(.76, 190800)
+    };
+    activity.sort((a, b) => b.t - a.t);
+    return s;
+  }
+
+  const unused = r => !!r.session && r.session.rem === 1 && r.session.reset == null;
+  const eligible = id => {
+    const r = S.rows[id];
+    return app.running && S.enabled.has(id) && !S.paused && !r.issue && !!r.session && r.weekly?.rem > 0;
+  };
+
+  // The timer, provider list and read-only preview use the same deadline.
+  function kickoffAt(id) {
+    const r = S.rows[id];
+    if (!eligible(id) || !unused(r) || r.idleSince == null || r.sending || r.awaiting) return null;
+    return r.idleSince + S.grace * MIN;
+  }
+
+  function health() {
+    if (!app.running || S.paused || !S.enabled.size) return 'paused';
+    for (const id of S.enabled) if (S.rows[id].issue) return 'warning';
+    return 'running';
+  }
+
+  function record(msg, id = null, warn = false) {
+    S.activity.unshift({ t: now(), id, msg, warn, fresh: true });
+    if (S.activity.length > 100) S.activity.length = 100;
+    actVer++;
+  }
+
+  function cancelPending(r) {
+    if (r.sending) clearTimeout(r.sending);
+    r.sending = false;
+    r.idleSince = null;
+  }
+
+  function canKickNow(id, n) {
+    const deadline = kickoffAt(id);
+    return deadline != null && deadline > n && !S.checking;
+  }
+
+  // Both paths recheck the same window. A manual kickoff bypasses only the wait.
+  function dispatch(id, early = false) {
+    const r = S.rows[id], g = gen;
+    const target = kickoffAt(id);
+    if (target == null || (early ? !canKickNow(id, now()) : now() < target)) return;
+    record(early ? 'Kick Off Now requested. Checking the window again.' : 'Checking again before kickoff', id);
+    r.sending = setTimeout(() => {
+      if (g !== gen) return;
+      const n = now();
+      r.sending = false;
+      const deadline = kickoffAt(id);
+      if (deadline !== target || (!early && n < deadline)) return;
+      r.lastKick = n;
+      r.awaiting = n + 15e3;
+      record('Prompt accepted. Waiting for quota confirmation.', id);
+      render();
+    }, 1400);
+  }
+
+  function confirmWindow(id, n) {
+    const r = S.rows[id];
+    r.session = { rem: .999, reset: (r.lastKick || n) + 5 * HOUR };
+    r.awaiting = null;
+    r.idleSince = null;
+    r.confirmedAt = n;
+    S.checkedAt = n;
+    record('Window activation confirmed', id);
+    flash(id);
+  }
+
+  function updateLimits(r, n) {
+    if (r.weekly?.reset && n >= r.weekly.reset) {
+      while (r.weekly.reset <= n) r.weekly.reset += 7 * 24 * HOUR;
+      r.weekly.rem = 1;
+    }
+    if (r.session?.reset && n >= r.session.reset) {
+      r.session = { rem: 1, reset: null };
+      S.checkedAt = n;
+    }
+  }
+
+  function tick() {
+    if (app.running && S.enabled.size) {
+      const n = now();
+      for (const id of S.enabled) {
+        const r = S.rows[id];
+        if (r.awaiting && n >= r.awaiting) confirmWindow(id, n);
+        updateLimits(r, n);
+        if (r.other) updateLimits(r.other, n);
+        if (eligible(id) && unused(r) && !r.awaiting && r.idleSince == null) r.idleSince = n;
+        const deadline = kickoffAt(id);
+        if (deadline != null && n >= deadline) dispatch(id);
+      }
+      if (n - S.checkedAt >= 300e3 && !S.checking) S.checkedAt = n;
+    }
+    render();
+  }
+
+  function nextChange() {
+    const n = now();
+    let best = Infinity;
+    for (const id of S.enabled) {
+      const r = S.rows[id];
+      if (r.sending) return null;
+      if (r.awaiting) best = Math.min(best, r.awaiting);
+      const deadline = kickoffAt(id);
+      if (deadline != null) best = Math.min(best, deadline);
+      if (r.weekly?.rem === 0) best = Math.min(best, r.weekly.reset);
+      else if (r.session?.reset) best = Math.min(best, r.session.reset);
+      if (S.expanded && S.view === 'rows' && r.other?.session.reset) best = Math.min(best, r.other.session.reset);
+    }
+    return best === Infinity ? null : Math.max(best, n);
+  }
+
+  // ---------- Actions ----------
+  function setEnabled(id, on) {
+    if (on) {
+      S.enabled.add(id);
+      S.checkedAt = now();
+    } else {
+      S.enabled.delete(id);
+      cancelPending(S.rows[id]);
+      if (id === 'antigravity') S.expanded = false;
+    }
+    record(on ? 'Checks and kickoffs turned on' : 'Checks and kickoffs turned off', id);
+    tick();
+  }
+
+  function setPaused(p) {
+    S.paused = p;
+    if (p) for (const id of S.enabled) cancelPending(S.rows[id]);
+    record(p ? 'All kickoffs paused' : 'Kickoffs resumed');
+    tick();
+  }
+
+  function dryText(id, n) {
+    const v = view(id), r = v.r;
+    if (v.off) return 'Off. No checks or kickoffs.';
+    if (warnText(v)) return 'No kickoff. ' + warnText(v);
+    if (v.weeklyOnly) return 'Weekly limit only. There’s no five-hour window to start.';
+    if (v.capped) return 'Weekly limit reached. No kickoff until the quota resets.';
+    if (r.sending) return 'Checking that the window is still unused…';
+    if (r.awaiting) return 'Prompt accepted. Waiting for the provider to confirm the window.';
+    if (S.paused) return 'Kickoffs are paused. Usage tracking continues.';
+    if (r.session?.rem === 0) return 'At limit. Check again after the window resets.';
+    const deadline = kickoffAt(id);
+    if (deadline != null) return `Auto kickoff in ${countdown(deadline, n)} ${kickoffTime(deadline, n)}.`;
+    if (r.confirmedAt && n - r.confirmedAt < MIN) return `Window confirmed. Active until ${local(r.session.reset, n)}.`;
+    if (r.session?.reset) return `Window active until ${local(r.session.reset, n)}. No kickoff needed.`;
+    return 'Waiting for a verified unused window.';
+  }
+
+  function refreshUsage() {
+    if (S.checking || !app.running || !S.enabled.size) return;
+    S.checking = true;
+    const g = gen;
+    render();
+    setTimeout(() => {
+      if (g !== gen) return;
+      S.checking = false;
+      if (S.enabled.size) S.refreshedAt = S.checkedAt = now();
+      render();
+    }, 1100);
+  }
+
+  function selectScenario(name) {
+    gen++;
+    offset = 0;
+    app.login = false;
+    S = build(name);
+    actVer++;
+    popBody.scrollTop = 0;
+    tick();
+  }
+
+  function resetDemo() {
+    selectScenario('use');
+    demoBtn.focus();
+  }
+
+  function skipAhead() {
+    const t = nextChange();
+    if (t == null) return;
+    offset += Math.max(0, t - now()) + 1000;
+    tick();
+  }
+
+  function quit() {
+    gen++;
+    if (S.power !== 'default') setPower('default', 'Keep Mac Awake ended on quit');
+    app.running = false;
+    S.checking = false;
+    S.view = 'rows';
+    for (const id of IDS) cancelPending(S.rows[id]);
+    closeMenu(false);
+    closePop(false);
+    S.history.length = 0;
+    render();
+    deskIcon.hidden = false;
+    deskIcon.focus();
+  }
+
+  function launch() {
+    app.running = true;
+    deskIcon.hidden = true;
+    S.checkedAt = now();
+    tick();
+    openPop(true);
+  }
+
+  // ---------- Stage scale ----------
+  const stage = $('#stage');
+  let scale = 1;
+  function fit() {
+    const vw = innerWidth, vh = innerHeight;
+    scale = Math.min(1.6, Math.max(1, Math.min(vw / 1200, vh / 800)));
+    stage.style.width = `${vw / scale}px`;
+    stage.style.height = `${vh / scale}px`;
+    stage.style.transform = scale === 1 ? 'none' : `scale(${scale})`;
+    if (app.open) placePop();
+    if (!menu.hidden) placeMenu();
+  }
+  const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
+
+  // ---------- Popover ----------
+  const pop = $('#pop'), popBody = $('.pop-body'), healthBtn = $('#health-btn'), deskIcon = $('#desk-icon');
+  let popTimer = 0;
+  function placePop() {
+    const sw = stage.clientWidth;
+    const r = healthBtn.getBoundingClientRect();
+    const cx = (r.left + r.width / 2) / scale;
+    const w = pop.offsetWidth;
+    const left = clamp(cx - w / 2, 8, Math.max(8, sw - w - 8));
+    pop.style.left = `${left}px`;
+    pop.style.setProperty('--ox', `${cx - left}px`);
+  }
+  function openPop(focus) {
+    if (!app.running) return;
+    clearTimeout(popTimer);
+    app.open = true;
+    pop.hidden = false;
+    pop.classList.remove('out', 'in');
+    render();
+    placePop();
+    void pop.offsetWidth;
+    pop.classList.add('in');
+    healthBtn.setAttribute('aria-expanded', 'true');
+    healthBtn.classList.add('on');
+    if (focus) pop.focus({ preventScroll: true });
+  }
+  function closePop(returnFocus) {
+    if (!app.open) return;
+    closeMenu(false);
+    app.open = false;
+    healthBtn.setAttribute('aria-expanded', 'false');
+    healthBtn.classList.remove('on');
+    pop.classList.remove('in');
+    pop.classList.add('out');
+    clearTimeout(popTimer);
+    popTimer = setTimeout(() => { if (!app.open) pop.hidden = true; }, 140);
+    if (returnFocus && app.running) healthBtn.focus();
+  }
+
+  // ---------- Provider rows ----------
+  function addKickButton(container, id) {
+    const button = document.createElement('button');
+    button.className = 'pill kick-now';
+    button.textContent = 'Kick Off Now';
+    button.setAttribute('aria-label', 'Kick Off Now for ' + META[id].title);
+    button.title = 'Recheck this window and skip the remaining wait once';
+    button.hidden = true;
+    button.addEventListener('click', () => {
+      if (!canKickNow(id, now())) return;
+      dispatch(id, true);
+      (S.view === 'dry' ? backBtn : rowEls[id].sw).focus({ preventScroll: true });
+      render();
+    });
+    container.append(button);
+    return button;
+  }
+
+  const rowsEl = $('#rows'), rowEls = {};
+  for (const id of IDS) {
+    const m = META[id], ag = id === 'antigravity';
+    const li = document.createElement('li');
+    li.className = 'row';
+    li.dataset.subscription = id;
+    li.innerHTML = `
+      <svg class="mark" aria-hidden="true"><use href="#${m.mark}"/></svg>
+      <div class="row-main">
+        <div class="row-head">
+          <h2 class="row-title">${m.title}</h2>
+          ${ag
+            ? '<button class="pct models" aria-expanded="false" aria-controls="other-models" title="Show Antigravity model limits">Gemini · <span class="value"></span><svg aria-hidden="true"><use href="#i-down"/></svg></button>'
+            : '<span class="pct"><span class="value"></span></span>'}
+          <span class="ctl"><input type="checkbox" role="switch" class="switch" aria-label="${m.title} subscription" aria-describedby="note-${id} warn-${id}"></span>
+        </div>
+        <div class="bar" role="progressbar" aria-label="${ag ? 'Antigravity Gemini' : m.title} quota remaining" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+        <div class="decision">
+          <div>
+            <p class="reset"></p>
+            <p class="note" id="note-${id}" aria-live="polite"></p>
+          </div>
+        </div>
+        <p class="warn" id="warn-${id}"><svg aria-hidden="true"><use href="#i-warn"/></svg><span></span></p>
+      </div>`;
+    rowsEl.append(li);
+    const e = rowEls[id] = {
+      li, pct: $('.pct', li), value: $('.value', li), bar: $('.bar', li), fill: $('.bar i', li), reset: $('.reset', li),
+      note: $('.note', li), warn: $('.warn', li), warnText: $('.warn span', li), ctl: $('.ctl', li), sw: $('.switch', li),
+      kick: addKickButton($('.decision', li), id)
+    };
+    e.sw.addEventListener('change', () => setEnabled(id, e.sw.checked));
+    if (ag) {
+      e.other = document.createElement('div');
+      e.other.id = 'other-models';
+      e.other.className = 'other-models';
+      e.other.hidden = true;
+      e.other.innerHTML = `<div class="row-head"><b>Other models</b><span class="pct"></span></div>
+        <p class="reset"></p>
+        <p class="note">Claude and GPT share this Antigravity limit. Kickoffs use Gemini.</p>`;
+      $('.row-main', li).append(e.other);
+      e.pct.addEventListener('click', () => {
+        S.expanded = !S.expanded;
+        render();
+        if (S.expanded) e.other.scrollIntoView({ block: 'nearest' });
+      });
+    }
+  }
+
+  function view(id) {
+    const r = S.rows[id], m = META[id];
+    const off = !S.enabled.has(id);
+    const has = !off && !!(r.session || r.weekly);
+    const weeklyOnly = has && !r.session && !!r.weekly;
+    const capped = has && !!r.weekly && r.weekly.rem === 0;
+    const win = !has ? null : capped ? r.weekly : (r.session || r.weekly);
+    return { r, m, off, has, weeklyOnly, capped, win };
+  }
+
+  function noteText(v, n) {
+    const r = v.r;
+    if (v.off) return 'Off · No checks or kickoffs';
+    if (r.sending) return 'Checking again before kickoff…';
+    if (r.awaiting) return 'Waiting for the provider to confirm the window';
+    if (!v.has) return r.issue ? '' : 'Checking usage…';
+    const parts = [];
+    if (v.weeklyOnly) parts.push('Weekly limit only · No five-hour kickoff');
+    else if (v.capped) parts.push('Weekly limit reached');
+    else if (S.paused) parts.push('Kickoffs paused');
+    else if (r.confirmedAt && n - r.confirmedAt < MIN) parts.push('Window confirmed');
+    else if (r.session.rem === 0) parts.push('Limit reached');
+    else if (unused(r)) parts.push('Window unused');
+    if (r.lastKick) parts.push(`Last kickoff ${ago(r.lastKick, n)}`);
+    return parts.join(' · ');
+  }
+
+  function warnText(v) {
+    const i = v.r.issue;
+    if (!i || v.off) return '';
+    if (i === 'accountChanged') return 'Account changed. Switch off, refresh, then re-enable.';
+    if (i === 'missingTool') return `${v.m.exe || 'Connection'} missing. See Settings.`;
+    return ISSUE[i];
+  }
+
+  function resetHTML(id, v, n) {
+    const w = v.win, deadline = kickoffAt(id);
+    if (v.r.awaiting) return 'Prompt accepted';
+    if (deadline != null) return `Auto kickoff in <b>${countdown(deadline, n)}</b> <span class="kick-time">${esc(kickoffTime(deadline, n))}</span>`;
+    if (w.reset == null) return (!v.weeklyOnly && w.rem === 1) ? 'Window unused' : 'Reset time unavailable';
+    if (w.reset <= n) return 'Waiting for updated usage';
+    const active = !v.weeklyOnly && !v.capped && w.rem > 0;
+    return `${active ? 'Window active · ' : ''}Resets in <b>${esc(dur(w.reset, n))}</b><span> · ${esc(local(w.reset, n))}</span>`;
+  }
+
+  function setText(el, text) { if (el.textContent !== text) el.textContent = text; }
+  function setHTML(el, html) { if (el._h !== html) { el._h = html; el.innerHTML = html; } }
+
+  function renderRow(id, n) {
+    const e = rowEls[id], v = view(id);
+    e.kick.hidden = !canKickNow(id, n);
+    e.pct.hidden = !v.win;
+    setText(e.value, v.win ? pct(v.win.rem) : '');
+    e.pct.classList.toggle('low', !!v.win && v.win.rem === 0);
+    e.bar.hidden = e.reset.hidden = !v.win;
+    if (v.win) {
+      e.fill.style.width = `${v.win.rem * 100}%`;
+      e.bar.setAttribute('aria-valuenow', String(Math.round(v.win.rem * 100)));
+      e.bar.setAttribute('aria-valuetext', pct(v.win.rem));
+      e.bar.classList.toggle('low', v.win.rem < .1);
+      e.bar.classList.toggle('mon', S.paused);
+      setHTML(e.reset, resetHTML(id, v, n));
+    }
+    const note = noteText(v, n);
+    setText(e.note, note);
+    e.note.hidden = !note;
+    const warn = warnText(v);
+    setText(e.warnText, warn);
+    e.warn.hidden = !warn;
+    e.sw.checked = !v.off;
+    e.ctl.title = v.off ? 'Turn on checks and automatic kickoffs' : 'Stop checks and kickoffs for this subscription';
+    e.li.title = !v.off && v.r.weekly ? `Weekly quota · ${pct(v.r.weekly.rem)}` : '';
+    if (e.other) {
+      const other = v.r.other;
+      e.other.hidden = !S.expanded || v.off || !other;
+      e.pct.setAttribute('aria-expanded', String(!e.other.hidden));
+      e.pct.title = e.other.hidden ? 'Show Antigravity model limits' : 'Hide other model limits';
+      if (!e.other.hidden) {
+        setText($('.pct', e.other), pct(other.session.rem));
+        const reset = other.session.reset;
+        setText($('.reset', e.other), reset ? `Resets in ${dur(reset, n)} · ${local(reset, n)}` : 'Window unused');
+        e.other.title = `Weekly quota · ${pct(other.weekly.rem)}`;
+      }
+    }
+  }
+
+  function flash(id) {
+    const li = rowEls[id].li;
+    li.classList.remove('flash');
+    void li.offsetWidth;
+    li.classList.add('flash');
+    setTimeout(() => li.classList.remove('flash'), 1900);
+  }
+
+  // Kickoff Preview reads the same state as the provider list, without initiating a check.
+  const dryEls = {};
+  for (const id of IDS) {
+    const li = document.createElement('li');
+    li.innerHTML = `<svg class="mark" aria-hidden="true"><use href="#${META[id].mark}"/></svg><div><h2>${META[id].title}</h2><div class="decision"><span></span></div></div>`;
+    $('#dry-list').append(li);
+    dryEls[id] = { text: $('span', li), kick: addKickButton($('.decision', li), id) };
+  }
+
+  // ---------- Render ----------
+  const statusEl = $('#pop-status'), pauseBtn = $('#pause-btn'), pauseUse = $('#pause-use'), pauseLabel = $('#pause-label');
+  const refreshBtn = $('#refresh-btn'), dryBtn = $('#dry-btn'), backBtn = $('#back-btn');
+  const clockEl = $('#clock'), healthUse = $('#health-use'), themeBtn = $('#theme-btn');
+
+  function statusText(n) {
+    const count = S.enabled.size;
+    if (!count) return 'All subscriptions off';
+    if (S.checking) return 'Checking usage…';
+    const h = health();
+    if (h === 'warning') return 'Needs attention';
+    if (S.paused) return 'All kickoffs paused';
+    if (S.refreshedAt && n - S.refreshedAt < 3000) return 'Usage updated';
+    return count === 1 ? '1 subscription on' : `${count} subscriptions on`;
+  }
+
+  function clockText(n) {
+    const day = fWeek.formatToParts(n).map(p => p.type === 'literal' ? p.value.replace(',', '') : p.value).join('');
+    return `${day}  ${fTime.format(n)}`;
+  }
+
+  function render() {
+    const n = now();
+    document.documentElement.dataset.theme = app.theme;
+    const dark = app.theme === 'dark';
+    themeBtn.setAttribute('aria-label', dark ? 'Switch to light appearance' : 'Switch to dark appearance');
+    themeBtn.title = dark ? 'Appearance: Dark' : 'Appearance: Light';
+    const time = clockText(n);
+    if (clockEl.textContent !== time) {
+      setText(clockEl, time);
+      if (app.open) placePop();
+    }
+
+    healthBtn.hidden = !app.running;
+    const [sym, label] = HEALTH[health()];
+    if (healthUse.getAttribute('href') !== `#${sym}`) healthUse.setAttribute('href', `#${sym}`);
+    healthBtn.setAttribute('aria-label', `Window Kicker, ${label}`);
+    healthBtn.title = `Window Kicker · ${label}`;
+
+    if (app.open) {
+      if (!menu.hidden) updateMenu();
+      setText(statusEl, statusText(n));
+      pauseUse.setAttribute('href', S.paused ? '#i-play' : '#i-pause');
+      setText(pauseLabel, S.paused ? 'Resume All' : 'Pause All');
+      pauseBtn.disabled = !S.paused && !S.enabled.size;
+      const dry = S.view === 'dry', settings = S.view === 'settings', activity = S.view === 'activity';
+      const detail = S.view !== 'rows';
+      $('.pop-head').classList.toggle('detail', detail);
+      popBody.classList.toggle('activity', activity);
+      if (activity) popBody.tabIndex = 0;
+      else popBody.removeAttribute('tabindex');
+      setText($('#pop-title'), pageTitles[S.view]);
+      statusEl.hidden = pauseBtn.hidden = detail;
+      backBtn.hidden = !detail;
+      rowsEl.hidden = detail;
+      $('#dry').hidden = !dry;
+      $('#activity-panel').hidden = !activity;
+      $('#activity-count').hidden = !activity;
+      $('#activity-btn').hidden = activity;
+      $('#settings-panel').hidden = !settings;
+      $('#settings-footer').hidden = !settings;
+      $('#main-footer').hidden = settings;
+      if (dry) {
+        let waiting = false;
+        for (const id of IDS) {
+          const entry = dryEls[id], scheduled = kickoffAt(id) != null;
+          // Announce changes in the decision without reading each second aloud.
+          entry.text.setAttribute('aria-live', scheduled ? 'off' : 'polite');
+          setText(entry.text, dryText(id, n));
+          entry.kick.hidden = !canKickNow(id, n);
+          if (scheduled) waiting = true;
+        }
+        setText($('#wait-help'), waiting
+          ? ` Using a window during the ${S.grace}-minute grace period cancels its kickoff. Kick Off Now skips the wait once.`
+          : '');
+      } else if (activity) renderActivity(n);
+      else if (settings) renderSettings();
+      else for (const id of IDS) renderRow(id, n);
+      refreshBtn.hidden = dryBtn.hidden = detail;
+      refreshBtn.disabled = S.checking || !S.enabled.size;
+      refreshBtn.title = S.enabled.size ? `Refresh usage · Last checked ${ago(S.checkedAt, n)}` : 'Turn on a subscription to refresh usage';
+      refreshBtn.classList.toggle('spin', !!S.checking);
+    }
+  }
+
+  // ---------- Settings ----------
+  const loginSw = $('#login-sw'), slider = $('#grace'), graceOut = $('#grace-out');
+  const graceUp = $('#grace-up'), graceDown = $('#grace-down'), explain = $('#grace-explain'), checkBtn = $('#check-btn');
+  const awakeSw = $('#awake-sw'), lidSw = $('#lid-sw'), powerStatus = $('#power-status'), awakeHelp = $('#awake-help');
+  const powerLabels = {
+    default: 'System default',
+    awake: 'Mac awake until quit',
+    closedLid: 'Mac and screen on until quit'
+  };
+  // Simulation only. The closed-lid choice includes the normal keep-awake mode.
+  function setPower(mode, event) {
+    S.power = mode;
+    record(event);
+  }
+  awakeSw.addEventListener('change', () => {
+    if (awakeSw.checked) setPower('awake', 'Mac awake until quit. The screen can sleep.');
+    else setPower('default', 'Keep Mac Awake off. Normal sleep settings restored.');
+    render();
+  });
+  lidSw.addEventListener('change', () => {
+    if (lidSw.checked) setPower('closedLid', 'Mac and screen stay on with the lid closed.');
+    else setPower('awake', 'Closed-lid mode off. The Mac stays awake and the screen can sleep.');
+    render();
+  });
+  const connEls = {};
+  for (const id of IDS) {
+    const c = META[id], d = document.createElement('div');
+    d.className = 'conn';
+    const detail = c.exe ? '~/Demo/bin/' + c.exe : 'Sample subscription with simulated kickoffs';
+    d.innerHTML = `<svg class="mark" aria-hidden="true"><use href="#${c.mark}"/></svg><div><div class="conn-head"><b>${c.title}</b><span class="conn-status"></span></div><p class="${c.exe ? 'conn-path' : 'conn-guide'}">${detail}</p><p class="conn-guide recovery"></p></div>`;
+    $('#conns').append(d);
+    connEls[id] = { status: $('.conn-status', d), path: $('p', d), guide: $('.recovery', d) };
+  }
+
+  function guidance(id, issue) {
+    if (!issue) return '';
+    if (id === 'claude') return 'Claude usage is unavailable. Check the connection and try again.';
+    if (issue === 'missingTool') return id === 'codex'
+      ? 'Install the Codex CLI and sign in with ChatGPT.'
+      : 'Install the Antigravity CLI and sign in with your Google plan.';
+    if (issue === 'accountChanged') return 'Switch the subscription off and verify the account before turning it on again.';
+    if (issue === 'unsupportedModel') return 'The installed CLI doesn’t list the configured model.';
+    if (issue === 'signIn' || issue === 'identity') return id === 'codex'
+      ? 'Check your ChatGPT sign-in in the Codex CLI.'
+      : 'Check your Google sign-in and subscription in Antigravity.';
+    return 'Check your connection and try again.';
+  }
+
+  function renderSettings() {
+    awakeSw.checked = S.power !== 'default';
+    lidSw.checked = S.power === 'closedLid';
+    setText(powerStatus, powerLabels[S.power]);
+    setText(awakeHelp, lidSw.checked
+      ? 'Agents and window checks keep running until you quit.'
+      : 'The screen can sleep while agents and window checks keep running.');
+    loginSw.checked = app.login;
+    if (+slider.value !== S.grace) slider.value = S.grace;
+    slider.style.setProperty('--p', `${(S.grace / 60) * 100}%`);
+    slider.setAttribute('aria-valuetext', `${S.grace} ${S.grace === 1 ? 'minute' : 'minutes'}`);
+    setText(graceOut, `${S.grace} min`);
+    graceUp.disabled = S.grace >= 60;
+    graceDown.disabled = S.grace <= 0;
+    setText(explain, S.grace === 0
+      ? 'Start unused windows at the first check. Each kickoff uses a little quota.'
+      : `Using a window within ${S.grace} ${S.grace === 1 ? 'minute' : 'minutes'} cancels its automatic kickoff. Each kickoff uses a little quota.`);
+    for (const id of IDS) {
+      const e = connEls[id], issue = S.rows[id].issue;
+      const off = !S.enabled.has(id);
+      const status = off ? 'Off' : S.checking ? 'Checking…' : issue ? ISSUE[issue] : 'Connected';
+      setText(e.status, status);
+      e.status.classList.toggle('bad', !off && !S.checking && !!issue);
+      e.path.hidden = off || issue === 'missingTool';
+      const message = off ? '' : guidance(id, issue);
+      setText(e.guide, message);
+      e.guide.hidden = !message;
+    }
+    checkBtn.disabled = S.checking || !S.enabled.size;
+    checkBtn.classList.toggle('spin', !!S.checking);
+  }
+
+  function setGrace(v) {
+    const minutes = clamp(Math.round(v), 0, 60);
+    if (minutes === S.grace) return;
+    S.grace = minutes;
+    for (const id of S.enabled) {
+      const r = S.rows[id];
+      if (!unused(r) || r.awaiting) continue;
+      cancelPending(r);
+    }
+    tick();
+  }
+  slider.addEventListener('input', () => setGrace(+slider.value));
+  graceUp.addEventListener('click', () => setGrace(S.grace + 1));
+  graceDown.addEventListener('click', () => setGrace(S.grace - 1));
+  loginSw.addEventListener('change', () => { app.login = loginSw.checked; });
+  checkBtn.addEventListener('click', () => {
+    refreshUsage();
+    $('#conns').scrollIntoView({ block: 'nearest' });
+  });
+  $('#reset-btn').addEventListener('click', resetDemo);
+
+  // ---------- Activity ----------
+  const actList = $('#act-list'), actEmpty = $('#act-empty');
+  let actDrawn = -1, actDay = '';
+  function dayLabel(t, n) {
+    if (sameDay(t, n)) return 'Today';
+    if (sameDay(t, n - 864e5)) return 'Yesterday';
+    return fDay.format(t);
+  }
+  function renderActivity(n) {
+    const stamp = new Date(n).toDateString();
+    if (actDrawn === actVer && actDay === stamp) return;
+    actDrawn = actVer; actDay = stamp;
+    const items = S.activity;
+    setText($('#activity-count'), items.length === 100 ? 'Latest 100 events' : `${items.length} ${items.length === 1 ? 'event' : 'events'}`);
+    actEmpty.hidden = items.length > 0;
+    actList.hidden = !items.length;
+    let html = '', last = '';
+    for (const a of items) {
+      const d = dayLabel(a.t, n);
+      if (d !== last) { html += `<li class="act-day" aria-hidden="true">${esc(d)}</li>`; last = d; }
+      const icon = a.warn ? '#i-warn' : a.id ? `#${META[a.id].mark}` : '#i-clock';
+      const who = a.id ? META[a.id].title : 'Window Kicker';
+      html += `<li class="act${a.warn ? ' is-warn' : ''}${a.fresh ? ' new' : ''}"><svg class="${a.id || a.warn ? '' : 'clock'}" aria-hidden="true"><use href="${icon}"/></svg><div><p class="act-who">${esc(who)}</p><p class="act-msg">${a.warn ? '<span class="vh">Warning: </span>' : ''}${esc(a.msg)}</p></div><time datetime="${new Date(a.t).toISOString()}">${esc(d === 'Today' || d === 'Yesterday' ? fTime.format(a.t) : local(a.t, n))}</time></li>`;
+      a.fresh = false;
+    }
+    actList.innerHTML = html;
+  }
+
+  // ---------- Demo menu ----------
+  const menu = $('#demo-menu'), demoBtn = $('#demo-btn');
+  const menuItems = () => $$('[role^="menuitem"]', menu);
+  function placeMenu() {
+    const r = demoBtn.getBoundingClientRect();
+    const mw = menu.offsetWidth, sw = stage.clientWidth;
+    menu.style.left = `${clamp(r.right / scale - mw, 8, sw - mw - 8)}px`;
+    const top = r.bottom / scale + 5;
+    menu.style.top = `${top}px`;
+    menu.style.maxHeight = `${stage.clientHeight - top - 8}px`;
+  }
+  function updateMenu() {
+    for (const b of menuItems()) {
+      if (b.dataset.scenario) b.setAttribute('aria-checked', String(b.dataset.scenario === S.name));
+      if (b.dataset.action === 'skip') b.setAttribute('aria-disabled', String(nextChange() == null || !app.running));
+    }
+  }
+  function openMenu(focusFirst) {
+    updateMenu();
+    menu.hidden = false;
+    placeMenu();
+    demoBtn.setAttribute('aria-expanded', 'true');
+    const target = focusFirst === 'last' ? menuItems().filter(b => b.getAttribute('aria-disabled') !== 'true').pop()
+      : menuItems().find(b => b.getAttribute('aria-checked') === 'true') || menuItems()[0];
+    target.focus();
+  }
+  function closeMenu(refocus) {
+    if (menu.hidden) return;
+    menu.hidden = true;
+    demoBtn.setAttribute('aria-expanded', 'false');
+    if (refocus) demoBtn.focus();
+  }
+  demoBtn.addEventListener('click', () => menu.hidden ? openMenu() : closeMenu(true));
+  demoBtn.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); openMenu(); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); openMenu('last'); }
+  });
+  menu.addEventListener('click', e => {
+    const b = e.target.closest('[role^="menuitem"]');
+    if (!b || b.getAttribute('aria-disabled') === 'true') return;
+    closeMenu(true);
+    if (b.dataset.scenario) selectScenario(b.dataset.scenario);
+    else if (b.dataset.action === 'skip') skipAhead();
+    else if (b.dataset.action === 'reset') resetDemo();
+  });
+  menu.addEventListener('keydown', e => {
+    const items = menuItems().filter(b => b.getAttribute('aria-disabled') !== 'true');
+    const i = items.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+    else if (e.key === 'Home') { e.preventDefault(); items[0].focus(); }
+    else if (e.key === 'End') { e.preventDefault(); items[items.length - 1].focus(); }
+    else if (e.key === 'Tab') closeMenu(true);
+  });
+
+  // ---------- Wiring ----------
+  healthBtn.addEventListener('click', () => app.open ? closePop(false) : openPop(true));
+  themeBtn.addEventListener('click', () => { app.theme = app.theme === 'dark' ? 'light' : 'dark'; render(); });
+  deskIcon.addEventListener('click', launch);
+  pauseBtn.addEventListener('click', () => setPaused(!S.paused));
+  refreshBtn.addEventListener('click', refreshUsage);
+  const pageTitles = { rows: 'Window Kicker', dry: 'Kickoff Preview', activity: 'Activity', settings: 'Settings' };
+  function openDetail(page, button) {
+    S.history.push({ view: S.view, scrollTop: popBody.scrollTop, button });
+    S.view = page;
+    render();
+    popBody.scrollTop = 0;
+    backBtn.focus({ preventScroll: true });
+  }
+  function goBack() {
+    const previous = S.history.pop();
+    if (!previous) return;
+    S.view = previous.view;
+    render();
+    popBody.scrollTop = previous.scrollTop;
+    previous.button.focus({ preventScroll: true });
+  }
+  backBtn.addEventListener('click', goBack);
+  for (const page of ['dry', 'activity', 'settings']) {
+    const button = $('#' + page + '-btn');
+    button.addEventListener('click', () => openDetail(page, button));
+  }
+  $('#quit-btn').addEventListener('click', quit);
+
+  document.addEventListener('pointerdown', e => {
+    const t = e.target;
+    if (!menu.hidden && !menu.contains(t) && !demoBtn.contains(t)) closeMenu(false);
+    if (app.open && !pop.contains(t) && !healthBtn.contains(t) && !menu.contains(t) && !themeBtn.contains(t)) closePop(false);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (!menu.hidden) { e.preventDefault(); closeMenu(true); return; }
+    if (app.open && S.view !== 'rows') { e.preventDefault(); goBack(); return; }
+    if (app.open) { e.preventDefault(); closePop(true); return; }
+  });
+  document.addEventListener('focusin', e => {
+    if (app.open && !pop.contains(e.target) && !menu.contains(e.target) && e.target !== healthBtn && e.target !== themeBtn && e.target !== document.body) closePop(false);
+  });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => { app.theme = e.matches ? 'dark' : 'light'; render(); });
+  addEventListener('resize', fit);
+
+  S = build('use');
+  fit();
+  pop.classList.add('intro');
+  setTimeout(() => pop.classList.remove('intro'), 650);
+  openPop(false);
+  tick();
+  setInterval(tick, 1000);
+})();
+</script>
+</body>
+</html>
