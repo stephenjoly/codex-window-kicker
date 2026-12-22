@@ -18,3 +18,9 @@ alongside the native scheduler for the same account.
 - The preview uses DemoGateway and MemoryStore. Offline tests use fixture
   transports and temporary state. Run `./scripts/test.zsh` on macOS.
 - Never persist raw CLI responses, email addresses or authentication data.
+- The local build and packaging checks are in `scripts/build-app.zsh` and
+  `scripts/verify-release.zsh`. They produce separate signed app and demo
+  ZIPs in the ignored `dist` directory. See [testing](docs/testing.md).
+- [Migration](docs/migration.md) is a separate operation. The retirement
+  script defaults to inspection. Test it only with the fake launchctl
+  in `Tests/legacy-migration.zsh` unless a real change has been approved.

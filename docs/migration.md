@@ -1,0 +1,67 @@
+# Retiring the older schedulers
+
+This is a separate, opt-in change. Building, opening the demo and running
+the release checks do not unload jobs or change login items.
+
+## Inspect first
+
+Quit any previous menu-bar wrapper and keep the new provider switches off.
+On a Mac with this checkout, run the read-only check.
+
+```sh
+./scripts/retire-legacy.zsh --status
+```
+
+A file can have `loaded=no` and still run after the next login. Check every
+machine using the same subscription, including remote timers and cron jobs.
+The native app checks the known local plist paths only. It cannot detect
+remote timers or coordinate multiple Macs.
+
+## After approving the change
+
+1. On each Linux machine that has the older user services installed,
+   record the enabled and active states for the two existing timers.
+   As their owning user, use the commands below only for units present there.
+
+   ```sh
+   systemctl --user list-timers --all 'window-kicker@*'
+   systemctl --user is-enabled window-kicker@codex.timer window-kicker@claude.timer
+   systemctl --user disable --now window-kicker@codex.timer window-kicker@claude.timer
+   systemctl --user stop window-kicker@codex.service window-kicker@claude.service
+   systemctl --user show -p Id -p ActiveState -p UnitFileState \
+     window-kicker@{codex,claude}.{timer,service}
+   ```
+
+   Confirm the timers are disabled and inactive and neither service is running.
+   Keep the old unit files, configuration and history. The Mac app does not
+   connect to the server or run these commands.
+2. On the Mac, quit the regular Window Kicker app before moving files.
+   Run `./scripts/retire-legacy.zsh --retire`. It validates labels, records
+   the prior loaded and disabled states, disables matching jobs for future
+   logins, boots out loaded jobs and checks the result before moving any plist.
+   It prints the path to a private archive under
+   `~/Library/Application Support/WindowKicker/Legacy`. Keep that path.
+3. Run the status command again. Previously installed agents should show
+   `plist=no`, `loaded=no` and `override=disabled`. An absent, unused label
+   can keep its default override. If any check fails, keep automation off and
+   investigate before switching over. Do not run another installer on top.
+4. Copy **Window Kicker.app** into Applications. Open Settings, check
+   connections and run Dry Check. Review the last old attempt before enabling
+   any provider. The old history stays in its original location. The new app
+   starts a separate account-bound history and does not import the old one.
+   If an old kickoff might have been delivered, wait until that window has
+   elapsed before enabling the new scheduler.
+
+## Roll back without starting a job
+
+Turn off all new switches and Open at Login, then quit Window Kicker.
+Restore the archived files with the path printed by the retirement tool.
+
+```sh
+./scripts/retire-legacy.zsh --restore-files "/full/path/to/Legacy/jobs.example"
+```
+
+This copies the old files back, refuses to overwrite newer files and leaves
+all restored labels disabled. The original archive and `before.tsv` remain.
+Starting any previous scheduler is a separate decision. Keep retired integrations
+disabled. Never run two schedulers for the same account.

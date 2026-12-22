@@ -1,96 +1,91 @@
-# Codex Window Kicker
+# Window Kicker
 
-Start a fresh Codex usage window automatically after it resets.
+A native macOS 15+ menu-bar app for watching AI subscription limits and starting
+unused five-hour windows while your Mac is awake. One icon shows whether
+kickoffs are running, paused or need attention. Click it for remaining quota,
+the next reset in local time, a countdown and the last successful kickoff.
 
-Codex Window Kicker runs quietly in the background on macOS. Every 5 minutes it asks CodexBar for your Codex usage status. If the 5-hour window is freshly reset, still unused, and remains unused for 10 minutes, it sends one tiny `pong` prompt to start the new window.
+**Automatic kickoffs start off.** Enable each supported provider separately.
+A kickoff sends a short prompt and consumes a small amount of quota.
 
-![Terminal demo](assets/terminal-demo.svg)
+## Try it without an account
 
-## Why
-
-If your Codex limit resets while you are away, the next usage window may not start until you send your next prompt. This utility starts that window shortly after reset so the next reset is already counting down when you return.
-
-## Requirements
-
-- macOS
-- [Codex CLI](https://github.com/openai/codex)
-- [CodexBar CLI](https://github.com/steipete/CodexBar) — reports Codex usage status
-- [jq](https://jqlang.github.io/jq/) — command-line JSON processor
-
-All three can be installed with [Homebrew](https://brew.sh). The installer will offer to install any missing dependencies automatically.
-
-## Install
+Build with the Swift 6 toolchain from Xcode or Command Line Tools on a Mac.
 
 ```sh
-git clone https://github.com/stephenjoly/codex-window-kicker.git
-cd codex-window-kicker
-./install.zsh
+./scripts/build-app.zsh
+open 'dist/Window Kicker Demo.app'
 ```
 
-The installer copies the runtime script to:
+The demo opens the same controls as the menu in a preview window. Pick **Demo →
+Unused window** to see the grace period. The [two-minute walkthrough](docs/testing.md)
+also covers first launch, limits, connection problems, Dry Check and Activity.
+All demo data is synthetic. No model requests, disk history or login registration.
 
-```text
-~/Library/Application Support/CodexWindowKicker/
-```
+## Use the app
 
-It installs this LaunchAgent:
+1. If you have an older local or remote scheduler, [retire it first](docs/migration.md).
+   One account should have only one scheduler. The app blocks activation when
+   it finds a known local LaunchAgent file.
+2. Copy **Window Kicker.app** from `dist` to Applications and open it.
+   The pause icon is the expected first-launch state. Find it at the right
+   of the menu bar. The regular app has no Dock icon or main window.
+3. Open **Settings** using the gear. Check detected CLI paths and sign-ins,
+   then use **Check Connections** after fixing a connection. Window Kicker
+   never installs tools or signs you in.
+4. Run **Dry Check** to see eligibility without sending prompts or advancing
+   the grace period. Enable the providers you want. The default wait is
+   10 minutes, adjustable from 0 to 60. At zero, the first verified idle
+   observation can trigger a prompt immediately.
+5. **Pause All** preserves your provider choices and continues usage monitoring.
+   **Quit** stops all checks. Closing the popover or Settings leaves them running.
+   Turn on **Open at Login** to launch the same app at your next login. macOS
+   may require approval in System Settings → General → Login Items.
 
-```text
-~/Library/LaunchAgents/com.codex-window-kicker.agent.plist
-```
+### Connections
 
-The runtime copy intentionally lives outside `Documents`, because macOS privacy controls can prevent launchd from executing scripts directly from `Documents`.
+| Row | What to have ready | Automatic kickoff |
+| --- | --- | --- |
+| Codex | [Codex CLI](https://developers.openai.com/codex/cli/) signed into ChatGPT | `gpt-6-luna` when both five-hour and weekly quotas are verified. Weekly-only accounts are monitored. |
+| Antigravity Gemini | [Antigravity CLI](https://antigravity.google/docs/cli/reference/) with a Google subscription | `gemini-4-hydrogen-low` when available. |
+| Antigravity Claude/GPT | Same Antigravity sign-in, separate limits | Only when the CLI lists a supported GPT model and both limits are available. Otherwise monitoring only. |
+| Claude | Optional [CodexBar CLI](https://github.com/steipete/CodexBar) with its web source configured | Web monitoring only, off by default. Never runs a Claude CLI or sends a Claude prompt. |
 
-The installer captures your current shell `PATH` into the LaunchAgent so that `codex`, `codexbar`, and `jq` are found at runtime. If you install new dependencies after setup, re-run `./install.zsh`.
+The app checks `~/.local/bin`, Homebrew, Volta and standard system directories.
+**Refresh** polls usage without dispatching a kickoff. **Activity** records
+connection changes, pauses and attempts. An accepted prompt and the next
+observation of an active window are separate events.
 
-## Kickoff Prompt
+## What runs on your Mac
 
-The automatic kickoff uses a minimal Codex command:
+The Swift scheduler normally checks every five minutes and wakes earlier at
+known reset and grace deadlines. Sleep cancels pending work. Wake starts a
+fresh check without replaying missed intervals. If an account changes, switch
+its toggle off, refresh and deliberately enable the new account.
+
+The app keeps preferences, hashed account identifiers, recent activity and
+attempt history in `~/Library/Application Support/WindowKicker`. It does not
+store raw CLI output, passwords or provider tokens. The provider tools manage
+their own sign-ins. See [how scheduling works](docs/architecture.md).
+
+## Build and verify
 
 ```sh
-codex exec \
-  --skip-git-repo-check \
-  --ephemeral \
-  --ignore-user-config \
-  --ignore-rules \
-  --sandbox read-only \
-  --disable plugins \
-  --disable apps \
-  --disable browser_use \
-  --disable browser_use_external \
-  --disable computer_use \
-  --disable image_generation \
-  --disable multi_agent \
-  --disable shell_tool \
-  --disable unified_exec \
-  -m gpt-5.4-mini \
-  -c 'model_reasoning_effort="low"' \
-  "Reply exactly: pong"
+./scripts/test.zsh
+./Tests/legacy-migration.zsh
+./scripts/build-app.zsh
+./scripts/verify-release.zsh
 ```
 
-## Check Status
+The default builds contain Apple silicon and Intel code. For a faster local
+build, pass `--native` to **both** release scripts. The second script launches
+the isolated demo from an extracted ZIP and exports native light and dark
+screenshots to `dist/Screenshots`. It needs a logged-in Mac desktop.
 
-```sh
-launchctl print gui/$(id -u)/com.codex-window-kicker.agent
-tail -f "$HOME/Library/Application Support/CodexWindowKicker/codex-window-kicker.log"
-```
+`dist/Window-Kicker.zip` and `dist/Window-Kicker-Demo.zip` each contain an
+ad-hoc signed app. Check `dist/SHA256SUMS` before sharing. These local builds
+are not notarized. Gatekeeper may require manual approval on another Mac.
 
-## Dry Run
-
-Run the script without spending the kickoff prompt:
-
-```sh
-DRY_RUN=1 "$HOME/Library/Application Support/CodexWindowKicker/codex-window-kicker.zsh"
-```
-
-## Uninstall
-
-```sh
-./uninstall.zsh
-```
-
-To also remove logs and state:
-
-```sh
-rm -rf "$HOME/Library/Application Support/CodexWindowKicker"
-```
+The [original Codex shell utility](docs/legacy-cli.md) is separate. The root
+`install.zsh` installs that older LaunchAgent. The Swift app needs no worker
+installation, Linux server or remote connection.
