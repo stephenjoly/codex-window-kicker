@@ -23,8 +23,10 @@ open -n 'dist/Window Kicker.app' --args --usage-only --show-window
 **Live usage** reads the signed-in tools already on your Mac. Each switch
 controls checks for one subscription. The viewer starts all three checks
 in memory, never sends prompts and discards its choices when you quit.
-Close the review window to keep just the menu icon. To set up kickoffs,
-quit the viewer and reopen the regular app after [migration](docs/migration.md).
+Click outside to dismiss the popover. The menu icon brings you back to
+the same tab. Hover over the icon for the source of a connection warning.
+To set up kickoffs, quit the viewer and reopen the regular app after
+[migration](docs/migration.md).
 
 **Overview** shows all three subscriptions. Click a name or choose the
 **ChatGPT**, **Antigravity** or **Claude** tab for full-width meters, the
@@ -49,7 +51,8 @@ Swift 6 toolchain from Xcode or Command Line Tools.
 open 'dist/Window Kicker Demo.app'
 ```
 
-The demo opens a preview window with the same controls as the menu-bar icon.
+The demo opens **Overview** under the menu-bar icon. The popover resizes
+as you change tabs. Click outside to dismiss it and click the icon to reopen it.
 **Sample data → Unused windows** gives each subscription a different countdown.
 Open **Kickoff Preview**, click **Kick Off Now** for Claude, then choose
 **Sample data → Skip to Next Change**. Look in **Activity** for separate

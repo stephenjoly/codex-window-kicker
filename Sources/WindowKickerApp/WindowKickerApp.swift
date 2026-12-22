@@ -4,54 +4,20 @@ import SwiftUI
 import WindowKickerCore
 
 @main
-struct WindowKickerApp: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    private let model = AppModel.shared
-
-    var body: some Scene {
-        MenuBarExtra {
-            if let engine = model.engine {
-                KickerPopover(engine: engine, model: model)
-                    .id(ObjectIdentifier(engine))
-            } else {
-                LaunchProblem(model: model)
-            }
-        } label: {
-            HealthIcon(model: model)
-        }
-        .menuBarExtraStyle(.window)
-
-        // A discoverable, keyboard-accessible copy of the real menu content
-        // for the demo or an explicitly requested read-only review.
-        // Ordinary launches still present only the menu bar icon.
-        Window(model.demo ? "Window Kicker Demo" : "Window Kicker", id: "review") {
-            if model.showReviewWindow, let engine = model.engine {
-                KickerPopover(engine: engine, model: model,
-                              detailSource: engine.isUsageOnly ? .antigravity : nil)
-                    .id(ObjectIdentifier(engine))
-                    .containerBackground(.regularMaterial, for: .window)
-            }
-        }
-        .defaultLaunchBehavior(model.showReviewWindow ? .presented : .suppressed)
-        .restorationBehavior(.disabled)
-        .windowResizability(.contentSize)
-        .commandsRemoved()
-    }
-}
-
-private struct HealthIcon: View {
-    let model: AppModel
-    var body: some View {
-        let health = model.engine?.health ?? .warning
-        Image(systemName: health.symbol)
-            .symbolRenderingMode(.monochrome)
-            .accessibilityLabel("Window Kicker, " + health.title)
-            .help("Window Kicker · " + health.title)
+struct WindowKickerApp {
+    @MainActor
+    static func main() {
+        let application = NSApplication.shared
+        let delegate = AppDelegate()
+        application.delegate = delegate
+        withExtendedLifetime(delegate) { application.run() }
     }
 }
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var menu: StatusMenu?
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         let model = AppModel.shared
@@ -71,8 +37,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
         } else {
+            menu = StatusMenu(model: model)
             model.engine?.start()
+            if model.opensMenu { menu?.openWhenPlaced() }
         }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        menu?.show()
+        return false
     }
 
     @objc private func sleep() { AppModel.shared.engine?.sleep() }
@@ -120,7 +93,7 @@ private struct InstalledGateway: QuotaGateway {
 final class AppModel {
     static let shared = AppModel()
     let demo: Bool
-    let showReviewWindow: Bool
+    let opensMenu: Bool
     let renderDirectory: URL?
     let power: PowerController
     var demoLogin = false
@@ -142,7 +115,7 @@ final class AppModel {
         demo = args.contains("--demo") || render != nil
             || Bundle.main.object(forInfoDictionaryKey: "WindowKickerDemo") as? Bool == true
         let usageOnly = !demo && args.contains("--usage-only")
-        showReviewWindow = render == nil && (demo || (usageOnly && args.contains("--show-window")))
+        opensMenu = render == nil && (demo || (usageOnly && args.contains("--show-window")))
         power = PowerController(demo: demo)
         login = LoginItem(demo || usageOnly ? nil : SMAppService.mainApp)
         if demo {
@@ -221,7 +194,7 @@ final class AppModel {
     }
 }
 
-private struct LaunchProblem: View {
+struct LaunchProblem: View {
     let model: AppModel
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {

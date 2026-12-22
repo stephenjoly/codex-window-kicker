@@ -2,10 +2,16 @@
 
 ## App lifecycle
 
-`WindowKickerApp` owns a menu-bar scene. `SubscriptionTabs` selects
-Overview or one provider inside `KickerPopover`. The selection is local
-to the view. The review window and menu share the same engine, with
-independent tabs. Switching tabs never polls or changes a provider.
+`AppDelegate` owns one `StatusMenu`. Its `NSStatusItem` presents a transient
+`NSPopover` anchored to the status button. The demo and explicit live
+preview wait for the button to settle on screen. The same hosting controller
+is reused on reopen, preserving the tab and navigation stack. SwiftUI
+publishes the content's preferred size to the popover whenever the page,
+disclosure or usage changes. AppKit draws the material. Only the body
+scrolls when space is tight on the status button’s display.
+
+`SubscriptionTabs` selects Overview or one provider inside `KickerPopover`.
+Switching tabs never polls or changes a provider.
 Kickoff Preview, Activity and Settings use a separate page stack so Back
 returns to the selected tab. Switching off a subscription leaves its tab
 available while clearing both the quota readings and any disclosure.
@@ -25,7 +31,7 @@ lid closure or change system power settings.
 
 In the demo, `DemoGateway` and `MemoryStore` replace live connections and
 disk persistence before startup. A separate bundle identifier keeps the
-demo isolated. The preview window, menu and screenshot exporter share
+demo isolated. The native popover and screenshot exporter share
 the same SwiftUI views. `DemoSession` shares an adjustable in-memory clock
 between the engine and gateway. Skipping time preserves intermediate
 observations during long waits. The demo simulates login, power and a
@@ -36,7 +42,7 @@ separate Claude account. None of these choices persist.
 The regular app offers **View Live Usage** when all sources are off.
 The `--usage-only` launch option goes directly to that mode and skips
 loading saved settings or registering a login item. An optional
-`--show-window` presents a second copy of the same read-only popover.
+`--show-window` opens the menu popover directly on Overview.
 The demo bundle and screenshot exporter always select synthetic data,
 even when given these options.
 

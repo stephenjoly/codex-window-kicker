@@ -6,7 +6,9 @@ scheduler per subscription.
 
 - `WindowKickerCore` owns provider transport, eligibility, storage and the
   in-process scheduler. The SwiftUI menu observes `WindowEngine` on the main
-  actor. Closing the popover keeps checks running. Quit ends the session.
+  actor. One status item presents one native popover sized to SwiftUI’s
+  preferred content size. Dismissal preserves the selected tab and keeps
+  checks running. Quit ends the session.
 - The approved standalone design is `preview/window-kicker.html`. Keep
   its styles, icons and sample data in one shareable offline file.
   The native menu and demo share SwiftUI views. Overview, ChatGPT,
@@ -23,7 +25,7 @@ scheduler per subscription.
   browser mockup keeps this under the Gemini percentage.
 - View Live Usage and `--usage-only` use an in-memory, read-only viewer.
   All three usage sources start on in that session. `--show-window`
-  opens a review window in this mode. Neither the viewer nor the demo
+  opens the same popover on Overview. Neither the viewer nor the demo
   can send real prompts. Never put account readings in demo screenshots.
 - Show both session and weekly allowances when available. The line on
   each meter represents remaining time at even usage. A missing reset
@@ -44,7 +46,8 @@ scheduler per subscription.
   Use `./scripts/test.zsh` for the offline Swift tests. Packaging and
   verification use `scripts/build-app.zsh` and `scripts/verify-release.zsh`.
   Separate ad-hoc signed ZIPs and light/dark native screenshots go in the
-  ignored `dist` directory. See the [walkthrough](docs/testing.md).
+  ignored `dist` directory. `swift Tests/MenuBarSmoke.swift` checks the
+  real menu frame on a Mac. See the [walkthrough](docs/testing.md).
 - [Migration](docs/migration.md) requires separate approval. The retirement
   script defaults to inspection. Test it only with the fake launchctl
   in `Tests/legacy-migration.zsh` unless a real change has been approved.

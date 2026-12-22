@@ -1,8 +1,8 @@
 # Two-minute demo
 
-Open **Window Kicker Demo.app**. The preview window and menu-bar icon
-share the same subscriptions and controls. The demo never runs a provider
-CLI, prevents sleep, changes login items or writes account history.
+Open **Window Kicker Demo.app**. **Overview** appears under the menu-bar
+icon. The demo never runs a provider CLI, prevents sleep, changes login
+items or writes account history.
 
 1. Choose **Sample data → In use**. **Overview** shows all three switches
    and an Antigravity countdown starting around four minutes. Use **⌘2**
@@ -28,9 +28,10 @@ CLI, prevents sleep, changes login items or writes account history.
    off, with no activity. **Usage limits** shows a weekly-only account,
    an exhausted five-hour window and an exhausted weekly allowance.
    **Connection errors** shows a warning icon and connection guidance.
-6. Select **Reset Demo Data**. Close the preview window and reopen the
-   controls from the menu bar. Click **Quit**. Both the icon and the
-   preview should disappear. Relaunching the demo starts a new session.
+6. Select **Reset Demo Data**, then **Antigravity**. The popover should
+   shrink under the icon, with no empty bands above the tabs or below
+   the footer. Click outside and reopen it from the icon. Antigravity
+   should still be selected. **Quit** removes both the icon and popover.
 
 For a hands-free kickoff, choose **Sample data → Reset Demo Data**, then
 **Skip to Next Change** twice. The first skip reaches the Antigravity
@@ -42,8 +43,8 @@ deadline. The second reaches its confirmation check.
    `open -n 'dist/Window Kicker.app' --args --usage-only --show-window`.
    Alternatively, choose **View Live Usage** in the regular app with all
    subscriptions off. Look for **Live usage** and **Kickoffs disabled**.
-   The optional review window opens on **Antigravity**. The menu icon
-   opens on **Overview**.
+   The viewer opens on **Overview**. The icon’s tooltip identifies
+   a provider with a connection error.
 2. Select the **ChatGPT** and **Antigravity** tabs. A provider that only
    reports weekly limits should show only a weekly meter. Check local
    reset times. A missing reset time should have no pace marker.
@@ -52,8 +53,8 @@ deadline. The second reaches its confirmation check.
    **Refresh** and check that the other subscriptions update. **Activity**
    should show connection events. There should be no kickoff controls.
 4. Open **Settings** and select a connection to see its tool path. Leave
-   the power switches off during this check. Close the review window and
-   open the popover from the menu icon. Choose **Quit** to stop the checks.
+   the power switches off during this check. Dismiss the popover, then click
+   the icon to return to Settings. Choose **Quit** to stop the checks.
 
 This walkthrough reads your accounts. For a private offline comparison,
 open the release screenshots. The viewer examples use synthetic data.
@@ -62,6 +63,13 @@ weekly-only ChatGPT, `usage-only.png` for Antigravity and
 `usage-disconnected.png` for a missing web session.
 
 ## Local verification
+
+After building, run `swift Tests/MenuBarSmoke.swift` on an unlocked Mac
+from a terminal with existing Accessibility access. Leave the popover
+open while the test runs. It launches a private demo process, compares
+the window edges with the top and bottom controls as it switches tabs
+and expands details, checks Settings and Activity, then closes, reopens
+and quits that copy. It never clicks your other apps or records the screen.
 
 Run `./scripts/test.zsh` for Swift Testing with temporary storage, mock
 transports and synthetic child processes. No provider calls or live login

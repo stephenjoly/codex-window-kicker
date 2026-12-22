@@ -18,17 +18,19 @@ enum KickerPage: String {
 struct KickerPopover: View {
     let engine: WindowEngine
     let model: AppModel
+    let availableHeight: CGFloat?
     @ViewState private var path: [KickerPage]
     @ViewState private var expanded: Bool
     @ViewState private var detailSource: ProviderSource?
     @ViewState private var refreshing = false
     @ViewState private var refreshed = false
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     init(engine: WindowEngine, model: AppModel, page: KickerPage = .home,
-         detailSource: ProviderSource? = nil, expanded: Bool = false) {
+         detailSource: ProviderSource? = nil, expanded: Bool = false,
+         availableHeight: CGFloat? = nil) {
         self.engine = engine
         self.model = model
+        self.availableHeight = availableHeight
         _path = State(initialValue: page == .home ? [] : [page])
         _expanded = State(initialValue: expanded)
         _detailSource = State(initialValue: expanded ? .antigravity : detailSource)
@@ -37,9 +39,7 @@ struct KickerPopover: View {
     private var page: KickerPage { path.last ?? .home }
 
     private var maximumBodyHeight: CGFloat {
-        let pointer = NSEvent.mouseLocation
-        let display = NSScreen.screens.first { $0.frame.contains(pointer) } ?? NSScreen.main
-        let visible = display?.visibleFrame.height ?? 820
+        let visible = availableHeight ?? 820
         let chrome: CGFloat = page == .home ? 178 : 160
         return min(page == .activity ? 420 : 680, max(180, visible - chrome))
     }
@@ -62,10 +62,8 @@ struct KickerPopover: View {
         .font(.system(size: 13))
         .tint(Color.accentColor)
         .frame(width: 344)
-        .background {
-            if reduceTransparency { Color(nsColor: .windowBackgroundColor) }
-            else { Rectangle().fill(.thinMaterial) }
-        }
+        // NSPopover supplies the glass and honors Reduce Transparency.
+        // A second material here draws a square panel inside the native one.
         .onChange(of: page) { _, route in
             if route == .settings { model.rescan(); model.login.refresh() }
         }
