@@ -224,8 +224,16 @@ private struct ProviderRow: View {
                    isOn: Binding(get: { engine.isEnabled(id) }, set: { engine.setEnabled($0, for: id) }))
                 .toggleStyle(.switch).controlSize(.small).labelsHidden()
                 .disabled(!engine.isEnabled(id) && !engine.canEnable(id))
-                .help(engine.isEnabled(id) ? "Turn off automatic kickoffs" : "Start unused windows after the grace period")
+                .help(toggleHelp)
         }
+    }
+
+    private var toggleHelp: String {
+        if engine.isEnabled(id) { return "Turn off automatic kickoffs" }
+        if weeklyOnly { return "This account has no five-hour window." }
+        if engine.legacyConflict { return "Retire the older scheduler first." }
+        if !engine.canEnable(id) { return "Check this connection in Settings." }
+        return "Start unused windows after the grace period"
     }
 
     private var note: String? {

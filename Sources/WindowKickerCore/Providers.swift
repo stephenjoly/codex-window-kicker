@@ -24,7 +24,8 @@ public struct LiveGateway: QuotaGateway {
     private static func isAuthFailure(_ data: Data) -> Bool {
         let text = String(decoding: data.prefix(8192), as: UTF8.self).lowercased()
         return ["unauthorized", "401", "sign in", "not logged in", "not signed in", "login required",
-                "authentication required", "token expired", "expired token", "invalid_grant"].contains(where: text.contains)
+                "authentication required", "not authenticated", "token expired", "expired token",
+                "session expired", "has expired", "invalid_grant"].contains(where: text.contains)
     }
     public func read(_ source: ProviderSource) async -> [ProviderReading] {
         let now = Date()
@@ -67,6 +68,7 @@ public struct LiveGateway: QuotaGateway {
         if let issue = current.issue { throw issue }
         guard current.accountID == identity else { throw ProviderIssue.accountChanged }
         guard current.model == model else { throw ProviderIssue.unsupportedModel }
+        if reading.session?.resetsAt == nil && current.session?.resetsAt != nil { throw ProviderIssue.rejected }
         // Someone may have started using the window between the poll and dispatch.
         // Recheck the full eligibility policy, without advancing the durable timer.
         var guardCheck = KickSchedule()
@@ -165,7 +167,13 @@ public struct LiveGateway: QuotaGateway {
         guard session != nil || weekly != nil else { throw ProviderIssue.invalidUsage }
         let models = replies[4]?["data"] as? [[String: Any]]
         let available = models?.contains { $0["model"] as? String == "gpt-6-luna" && $0["hidden"] as? Bool != true } == true
-        let allowed = limits["ordinaryUsageAllowed"] as? Bool != false && (quota["rateLimitReachedType"] as? String) == nil
+        if let flag = limits["ordinaryUsageAllowed"], !(flag is NSNull) {
+            guard let number = flag as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else {
+                throw ProviderIssue.invalidUsage
+            }
+        }
+        let reached = quota["rateLimitReachedType"]
+        let allowed = limits["ordinaryUsageAllowed"] as? Bool != false && (reached == nil || reached is NSNull)
         let identity = email + "/" + (limits["accountId"] as? String ?? "")
         let issue: ProviderIssue? = !available ? .unsupportedModel : (allowed || session?.remaining == 0 || weekly?.remaining == 0 ? nil : .unavailable)
         return ProviderReading(provider: .codex, observedAt: now, accountID: fingerprint(identity, source: .codex),
@@ -175,7 +183,9 @@ public struct LiveGateway: QuotaGateway {
         guard let text = String(data: data, encoding: .utf8),
               let regex = try? NSRegularExpression(pattern: #"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"#) else { throw ProviderIssue.identity }
         let lower = text.lowercased()
-        guard !["not signed in", "not logged in", "unauthenticated", "authentication required", "signed out"].contains(where: lower.contains) else { throw ProviderIssue.signIn }
+        guard !["not signed in", "not logged in", "unauthenticated", "authentication required",
+                "signed out", "not authenticated", "unauthorized", "invalid_grant", "expired"]
+            .contains(where: lower.contains) else { throw ProviderIssue.signIn }
         let emails = Set(regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { Range($0.range, in: text).map { String(text[$0]).lowercased() } })
         guard emails.count == 1, let email = emails.first else { throw ProviderIssue.identity }; return email
     }

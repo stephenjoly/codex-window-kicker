@@ -18,6 +18,7 @@ public struct KickSchedule: Codable, Sendable, Equatable {
     private var unresolved = false
     private var protectedUntil: Date?
     private var observedReset: Date?
+    private var fixedReset: Date?
 
     public init() {}
 
@@ -77,8 +78,18 @@ public struct KickSchedule: Codable, Sendable, Equatable {
         let reset = session.resetsAt
         let active: Bool
         if reading.provider == .codex {
+            // Codex can round a tiny amount of usage down to zero. A fresh
+            // idle deadline slides forward. A fixed deadline is already running.
+            if let reset {
+                if fixedReset != reset { fixedReset = nil }
+                if session.remaining < 1 || (observedReset == reset && lastObservation.map {
+                    reading.observedAt.timeIntervalSince($0) >= 30
+                } == true) {
+                    fixedReset = reset
+                }
+            } else { fixedReset = nil }
             let fresh = reset.map { (285 * 60...315 * 60).contains($0.timeIntervalSince(now)) } ?? true
-            active = session.remaining < 1 || !fresh
+            active = session.remaining < 1 || !fresh || (fixedReset != nil && fixedReset == reset)
         } else {
             active = session.remaining < 1 || reset != nil
         }

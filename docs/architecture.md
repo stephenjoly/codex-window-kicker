@@ -31,7 +31,8 @@ Only scheduled checks can dispatch or build up grace.
    readings older than five minutes, expired reset dates and missing weekly
    data. Weekly-only Codex stays idle. An exhausted session or week blocks
    a prompt. Fully available Codex with no reset or a fresh sliding reset
-   around five hours is a candidate. For Antigravity the five-hour bucket
+   around five hours is a candidate. A fixed deadline across distinct polls
+   indicates activity even if Codex rounds usage to zero. For Antigravity the five-hour bucket
    must be completely full with no reset time. A future Antigravity reset
    counts as active even if the provider rounds the quota to 100%.
 3. Each scheduled observation must still qualify. Errors, account changes,

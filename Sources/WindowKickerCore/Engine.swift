@@ -316,7 +316,7 @@ public final class WindowEngine {
                 row.decision = eligible ? decision : nil
                 if let bound {
                     if !eligible { schedule.interrupt() }
-                    if eligible && previousConfirmation != schedule.lastConfirmedAt {
+                    if previousConfirmation != schedule.lastConfirmedAt {
                         record("Window activation confirmed", id)
                     }
                     state[id, bound] = schedule

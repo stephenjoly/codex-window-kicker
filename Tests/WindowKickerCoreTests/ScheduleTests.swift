@@ -98,4 +98,25 @@ struct ScheduleTests {
         #expect(schedule.lastConfirmedAt == nil)
         #expect(schedule.lastKickoffAt == nil)
     }
+
+    @Test func fullCodexBucketsDistinguishFixedAndSlidingResets() {
+        var fixed = KickSchedule()
+        let reset = epoch.addingTimeInterval(18000)
+        #expect(fixed.evaluate(reading(reset: reset), now: epoch, graceMinutes: 5)
+                == .waiting(until: epoch.addingTimeInterval(300)))
+        var sliding = fixed
+        let now = epoch.addingTimeInterval(300)
+        #expect(fixed.evaluate(reading(300, reset: reset), now: now, graceMinutes: 5) == .active)
+        fixed.interrupt()
+        #expect(fixed.evaluate(reading(301, reset: reset), now: now.addingTimeInterval(1), graceMinutes: 0) == .active)
+        #expect(sliding.evaluate(reading(300, reset: reset.addingTimeInterval(300)), now: now, graceMinutes: 5) == .ready)
+    }
+
+    @Test func clockRollbackRestartsGrace() {
+        var schedule = KickSchedule()
+        _ = schedule.evaluate(reading(), now: epoch, graceMinutes: 10)
+        _ = schedule.evaluate(reading(300), now: epoch.addingTimeInterval(300), graceMinutes: 10)
+        #expect(schedule.evaluate(reading(120), now: epoch.addingTimeInterval(120), graceMinutes: 10)
+                == .waiting(until: epoch.addingTimeInterval(720)))
+    }
 }

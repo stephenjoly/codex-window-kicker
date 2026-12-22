@@ -16,10 +16,7 @@ struct WindowKickerApp: App {
                 LaunchProblem(model: model)
             }
         } label: {
-            let health = model.engine?.health ?? .warning
-            Image(systemName: health.symbol)
-                .symbolRenderingMode(.monochrome)
-                .accessibilityLabel("Window Kicker, " + health.title)
+            HealthIcon(model: model)
         }
         .menuBarExtraStyle(.window)
 
@@ -50,6 +47,17 @@ struct WindowKickerApp: App {
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)
         .defaultSize(width: 510, height: 410)
+    }
+}
+
+private struct HealthIcon: View {
+    let model: AppModel
+    var body: some View {
+        let health = model.engine?.health ?? .warning
+        Image(systemName: health.symbol)
+            .symbolRenderingMode(.monochrome)
+            .accessibilityLabel("Window Kicker, " + health.title)
+            .help("Window Kicker · " + health.title)
     }
 }
 

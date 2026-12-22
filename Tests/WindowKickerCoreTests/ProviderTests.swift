@@ -142,7 +142,21 @@ struct ProviderTests {
         }
     }
     @Test func loginWithAuthFailureCannotSupplyIdentity() {
-        #expect(throws: ProviderIssue.signIn) { try LiveGateway.loginIdentity(Data("Not signed in: synthetic@example.invalid".utf8)) }
+        for message in ["Not signed in", "Session expired", "Token has expired", "invalid_grant"] {
+            #expect(throws: ProviderIssue.signIn) {
+                try LiveGateway.loginIdentity(Data((message + " for synthetic@example.invalid").utf8))
+            }
+        }
+    }
+
+    @Test func newResetDuringPreflightBlocksDeliveryEvenAtZeroPercentUsed() async throws {
+        let reading = try LiveGateway.codex(Data(Self.codex(secondary: #"{"usedPercent":0,"windowDurationMins":300}"#).utf8), at: now)
+        let reset = Int(Date().timeIntervalSince1970) + 18000
+        let observed = Self.codex(secondary: #"{"usedPercent":0,"windowDurationMins":300,"resetsAt":\#(reset)}"#)
+        let transport = FixtureCLI([observed])
+        let gateway = LiveGateway(paths: [.codex: URL(fileURLWithPath: "/synthetic/codex")], runner: transport)
+        await #expect(throws: ProviderIssue.rejected) { try await gateway.send(reading) }
+        #expect(await transport.captured().count == 1)
     }
     @Test func claudeWebOnlyMonitoring() throws {
         let raw = #"[{"provider":"claude","usage":{"accountEmail":"synthetic@example.invalid","primary":{"usedPercent":12,"resetsAt":null}}}]"#
