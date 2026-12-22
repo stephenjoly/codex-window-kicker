@@ -33,6 +33,20 @@ public extension ProviderIssue {
     }
 }
 
+/// This adapter is never given the app's persistent store. Even an accidental
+/// dispatch from a usage-only session cannot call the underlying sender.
+struct UsageOnlyGateway: QuotaGateway {
+    let base: any QuotaReader
+
+    func read(_ source: ProviderSource) async -> [ProviderReading] {
+        await base.read(source)
+    }
+
+    func send(_ reading: ProviderReading) async throws {
+        throw ProviderIssue.rejected
+    }
+}
+
 /// All changes to preferences, the attempt journal and UI state are serialized here.
 /// Only scheduled observations can qualify a window. Each source has one in-flight task.
 @Observable @MainActor
@@ -48,6 +62,8 @@ public final class WindowEngine {
     public private(set) var legacyConflict = false
     public private(set) var connecting: Set<ProviderSource> = []
     public let isDemo: Bool
+    public let isUsageOnly: Bool
+    private var readSources: Set<ProviderSource> = []
     public var now: Date { clock() }
     public var subscriptions: [ProviderSource] { ProviderSource.allCases.filter(isSubscribed) }
 
@@ -68,6 +84,7 @@ public final class WindowEngine {
                 automatic: Bool = true, clock: @escaping @MainActor () -> Date = Date.init,
                 legacyCheck: @escaping @MainActor () -> Bool = { false }) throws {
         self.isDemo = gateway is DemoGateway && store is MemoryStore
+        self.isUsageOnly = gateway is UsageOnlyGateway
         self.gateway = gateway
         self.store = store
         self.automatic = automatic
@@ -89,6 +106,17 @@ public final class WindowEngine {
         }
     }
 
+    /// Explicit, ephemeral access to real usage. Never inherit an older
+    /// installation's opt-ins, history, cooldowns or model authorizations.
+    public convenience init(usageOnly gateway: any QuotaReader,
+                            sources: Set<ProviderSource> = Set(ProviderSource.allCases),
+                            automatic: Bool = true,
+                            clock: @escaping @MainActor () -> Date = Date.init) throws {
+        try self.init(gateway: UsageOnlyGateway(base: gateway), store: MemoryStore(),
+                      automatic: automatic, clock: clock)
+        self.readSources = sources
+    }
+
     public var health: Health {
         if storageFailure { return .warning }
         if !running || state.paused { return .paused }
@@ -107,6 +135,7 @@ public final class WindowEngine {
     }
 
     public func isSubscribed(_ source: ProviderSource) -> Bool {
+        if isUsageOnly { return readSources.contains(source) }
         if source == .claude && !isDemo { return state.monitorClaude }
         return connecting.contains(source) || state.bindings[source.primary] != nil
     }
@@ -116,7 +145,7 @@ public final class WindowEngine {
     }
 
     public func canEnable(_ id: ProviderID) -> Bool {
-        guard id == id.source.primary, !storageFailure, !legacyConflict,
+        guard !isUsageOnly, id == id.source.primary, !storageFailure, !legacyConflict,
               let row = rows[id], let reading = row.reading, row.issue == nil, !row.isStale,
               reading.session != nil, reading.weekly != nil,
               let model = reading.model, id.allows(model: model) || isDemoClaude(reading),
@@ -146,6 +175,7 @@ public final class WindowEngine {
     }
 
     public func schedule(for id: ProviderID) -> KickSchedule? {
+        guard !isUsageOnly else { return nil }
         guard let account = state.bindings[id] ?? rows[id]?.reading?.accountID else { return nil }
         return state[id, account]
     }
@@ -190,7 +220,7 @@ public final class WindowEngine {
     }
 
     public func setPaused(_ paused: Bool) {
-        guard state.paused != paused else { return }
+        guard !isUsageOnly, state.paused != paused else { return }
         state.paused = paused
         state.interrupt()
         record(paused ? "All kickoffs paused" : "Kickoffs resumed")
@@ -202,6 +232,19 @@ public final class WindowEngine {
     public func setEnabled(_ enabled: Bool, for id: ProviderID) {
         let source = id.source
         guard id == source.primary, !storageFailure, isSubscribed(source) != enabled else { return }
+        if isUsageOnly {
+            guard running, !sleeping else { return }
+            cancel(source)
+            if enabled {
+                readSources.insert(source)
+            } else {
+                readSources.remove(source)
+                for group in source.providers { rows[group] = nil }
+            }
+            record(enabled ? "Usage checks turned on" : "Usage checks turned off", id)
+            scheduleNow(source)
+            return
+        }
         legacyConflict = legacyCheck()
         let usageOnly = id == .claude && !isDemo
         if enabled {
@@ -234,7 +277,7 @@ public final class WindowEngine {
 
     public func setGraceMinutes(_ value: Int) {
         let minutes = min(60, max(0, value))
-        guard state.graceMinutes != minutes else { return }
+        guard !isUsageOnly, state.graceMinutes != minutes else { return }
         state.graceMinutes = minutes
         state.interrupt()
         persist()
@@ -359,6 +402,24 @@ public final class WindowEngine {
                 if row.issue == .accountChanged { row.reading = nil }
                 row.isStale = row.reading != nil
             }
+            if isUsageOnly {
+                // A model is not needed to display valid quota information.
+                // Do not enter the authorization, grace or attempt paths.
+                if row.issue == .unsupportedModel, reading.session != nil || reading.weekly != nil {
+                    row.issue = nil
+                }
+                if row.issue == nil && reading.session == nil && reading.weekly == nil {
+                    row.issue = .invalidUsage
+                }
+                if row.issue != prior?.issue, let error = row.issue {
+                    record(error.summary, id, warning: true)
+                } else if row.issue == nil && (prior == nil || prior?.issue != nil) && id == source.primary {
+                    record("Live usage available", id)
+                }
+                if mode == .dryCheck { dryReport[id] = row.issue?.summary ?? "Live usage only" }
+                rows[id] = row
+                continue
+            }
             if mode == .scheduled, id == source.primary, connecting.remove(source) != nil {
                 legacyConflict = legacyCheck()
                 guard !legacyConflict, (row.issue == nil || row.issue == .unsupportedModel),
@@ -462,7 +523,7 @@ public final class WindowEngine {
     private func dispatch(_ reading: ProviderReading, account: String, request: UUID, early: Bool) async {
         let id = reading.provider
         legacyConflict = legacyCheck()
-        guard !legacyConflict, current(id.source, request), !state.paused, state.bindings[id] == account,
+        guard !isUsageOnly, !legacyConflict, current(id.source, request), !state.paused, state.bindings[id] == account,
               reading.accountID == account, id == id.source.primary,
               id != .claude || isDemoClaude(reading) else { return }
         state[id, account].beginAttempt(at: clock())

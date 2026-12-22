@@ -205,6 +205,29 @@ struct EngineTests {
         #expect(next.rows[.codex]?.decision == .awaitingConfirmation)
     }
 
+    @Test func disablingLiveSourceDiscardsBothLateReadings() async throws {
+        let f = Fixture()
+        let e = try WindowEngine(usageOnly: f, sources: [.antigravity], automatic: false, clock: { f.now })
+        e.start()
+        await e.check(.scheduled)
+        #expect(e.rows[.gemini]?.reading != nil && e.rows[.partners]?.reading != nil)
+        f.slow = true
+        let request = Task { await e.check(.refresh) }
+        for _ in 0..<200 where f.readCount < 2 { await Task.yield() }
+        #expect(f.readCount == 2)
+        e.setEnabled(false, for: .gemini)
+        await request.value
+        #expect(f.cancelled && f.sent.isEmpty)
+        #expect(e.rows[.gemini] == nil && e.rows[.partners] == nil)
+        #expect(e.nextChecks.isEmpty && e.checks.isEmpty && e.health == .paused)
+        f.slow = false
+        e.setEnabled(true, for: .gemini)
+        await e.check(.scheduled)
+        #expect(e.health == .running && e.state.bindings.isEmpty)
+        #expect(e.rows[.gemini]?.reading != nil && e.rows[.partners]?.reading != nil)
+        await e.stopAndWait()
+    }
+
     @Test func quitCancelsSlowPollAndStopsNewWork() async throws {
         let f = Fixture()
         f.slow = true

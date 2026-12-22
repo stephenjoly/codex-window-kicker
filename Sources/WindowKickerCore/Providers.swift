@@ -23,30 +23,48 @@ public struct LiveGateway: QuotaGateway {
     }
     private static func isAuthFailure(_ data: Data) -> Bool {
         let text = String(decoding: data.prefix(8192), as: UTF8.self).lowercased()
+        // CodexBar's web source can report a missing browser session as
+        // structured JSON or on stderr. Never surface the raw error.
+        if text.contains("no claude") && text.contains("session") && text.contains("cookie") {
+            return true
+        }
         return ["unauthorized", "401", "sign in", "not logged in", "not signed in", "login required",
                 "authentication required", "not authenticated", "token expired", "expired token",
                 "session expired", "has expired", "invalid_grant"].contains(where: text.contains)
     }
     public func read(_ source: ProviderSource) async -> [ProviderReading] {
+        await fetch(source, includeModels: true)
+    }
+
+    /// A usage display doesn't need a model catalogue. Keep both identity
+    /// checks around the Antigravity reading and validate the same quotas.
+    public func readUsage(_ source: ProviderSource) async -> [ProviderReading] {
+        await fetch(source, includeModels: false)
+    }
+
+    private func fetch(_ source: ProviderSource, includeModels: Bool) async -> [ProviderReading] {
         let now = Date()
         do {
             switch source {
             case .codex:
-                let messages: [[String: Any]] = [
+                var messages: [[String: Any]] = [
                     ["id": 1, "method": "initialize", "params": ["clientInfo": ["name": "window_kicker", "version": "1.0"]]],
                     ["method": "initialized"],
                     ["id": 2, "method": "account/read", "params": ["refreshToken": false]],
-                    ["id": 3, "method": "account/rateLimits/read"],
-                    ["id": 4, "method": "model/list", "params": ["limit": 100]]]
+                    ["id": 3, "method": "account/rateLimits/read"]]
+                if includeModels {
+                    messages.append(["id": 4, "method": "model/list", "params": ["limit": 100]])
+                }
                 let input = try messages.reduce(into: Data()) { data, item in
                     data.append(try JSONSerialization.data(withJSONObject: item)); data.append(10)
                 }
-                return [try Self.codex(try await run(source, ["app-server", "--stdio"], input: input, final: 4), at: now)]
+                let data = try await run(source, ["app-server", "--stdio"], input: input, final: includeModels ? 4 : 3)
+                return [try Self.codex(data, at: now)]
             case .antigravity:
                 let login = try await run(source, ["login", "--status"])
                 let identity = try Self.loginIdentity(login)
                 let usage = try await run(source, ["usage", "--json"])
-                let models = try await run(source, ["models"])
+                let models = includeModels ? try await run(source, ["models"]) : Data()
                 // Detect account changes during the multi-command observation.
                 guard try Self.loginIdentity(try await run(source, ["login", "--status"])) == identity else { throw ProviderIssue.accountChanged }
                 return try Self.antigravity(usage, models: models, identity: identity, at: now)
@@ -175,7 +193,8 @@ public struct LiveGateway: QuotaGateway {
         let reached = quota["rateLimitReachedType"]
         let allowed = limits["ordinaryUsageAllowed"] as? Bool != false && (reached == nil || reached is NSNull)
         let identity = email + "/" + (limits["accountId"] as? String ?? "")
-        let issue: ProviderIssue? = !available ? .unsupportedModel : (allowed || session?.remaining == 0 || weekly?.remaining == 0 ? nil : .unavailable)
+        let blocked = !allowed && session?.remaining != 0 && weekly?.remaining != 0
+        let issue: ProviderIssue? = blocked ? .unavailable : (available ? nil : .unsupportedModel)
         return ProviderReading(provider: .codex, observedAt: now, accountID: fingerprint(identity, source: .codex),
                                session: session, weekly: weekly, model: available ? "gpt-6-luna" : nil, issue: issue)
     }

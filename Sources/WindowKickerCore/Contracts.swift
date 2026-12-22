@@ -82,8 +82,11 @@ public struct ProviderReading: Equatable, Sendable {
     }
 }
 
-public protocol QuotaGateway: Sendable {
+public protocol QuotaReader: Sendable {
     func read(_ source: ProviderSource) async -> [ProviderReading]
+}
+
+public protocol QuotaGateway: QuotaReader {
     func send(_ reading: ProviderReading) async throws
 }
 

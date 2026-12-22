@@ -27,6 +27,41 @@ struct ProviderTests {
     }
     static let usage = #"{"command":{"data":{"groups":[{"buckets":[{"id":"gemini-5h","window":"5h","remaining_fraction":1},{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.8},{"id":"3p-5h","window":"5h","remaining_fraction":1,"reset_time":"2027-01-15T12:30:00.123Z"},{"id":"3p-weekly","window":"weekly","remaining_fraction":0.9}]}]}}}"#
     static let models = "gemini-4-hydrogen-low\ngpt-6-luna\nclaude-do-not-use"
+    @Test func usageOnlyDoesNotRequestModelCatalogues() async throws {
+        let login = "Signed in as synthetic@example.invalid"
+        let limits = Self.codex().split(separator: "\n").prefix(3).joined(separator: "\n")
+        let transport = FixtureCLI([limits, login, Self.usage, login])
+        let gateway = LiveGateway(paths: [.codex: URL(fileURLWithPath: "/synthetic/codex"),
+                                          .antigravity: URL(fileURLWithPath: "/synthetic/agy")], runner: transport)
+        let codex = try #require(await gateway.readUsage(.codex).first)
+        #expect(codex.weekly?.remaining == 1 && codex.session == nil && codex.model == nil)
+        let groups = await gateway.readUsage(.antigravity)
+        #expect(groups.map(\.weekly?.remaining) == [0.8, 0.9])
+        #expect(groups.allSatisfy { $0.model == nil })
+        let requests = await transport.captured()
+        #expect(requests.map(\.arguments) == [["app-server", "--stdio"], ["login", "--status"],
+                                             ["usage", "--json"], ["login", "--status"]])
+        let stdio = try #require(requests.first)
+        #expect(stdio.finalResponseID == 3)
+        let methods = try #require(stdio.input).split(separator: 10).map {
+            try (JSONSerialization.jsonObject(with: $0) as? [String: Any])?["method"] as? String
+        }
+        #expect(methods == ["initialize", "initialized", "account/read", "account/rateLimits/read"])
+    }
+
+    @Test func usageOnlyStillDetectsAccountAndPlanChanges() async throws {
+        let login = "Signed in as synthetic@example.invalid"
+        let other = "Signed in as other@example.invalid"
+        let limits = Self.codex().split(separator: "\n").prefix(3).joined(separator: "\n")
+            .replacingOccurrences(of: #""rateLimits":"#, with: #""ordinaryUsageAllowed":false,"rateLimits":"#)
+        let transport = FixtureCLI([limits, login, Self.usage, other])
+        let gateway = LiveGateway(paths: [.codex: URL(fileURLWithPath: "/synthetic/codex"),
+                                          .antigravity: URL(fileURLWithPath: "/synthetic/agy")], runner: transport)
+        #expect(await gateway.readUsage(.codex).first?.issue == .unavailable)
+        let rows = await gateway.readUsage(.antigravity)
+        #expect(rows.count == 2 && rows.allSatisfy { $0.issue == .accountChanged && $0.session == nil })
+    }
+
     @Test func weeklyPrimaryDoesNotBecomeSession() throws {
         let reading = try LiveGateway.codex(Data(Self.codex().utf8), at: now)
         #expect(reading.session == nil)
@@ -158,6 +193,13 @@ struct ProviderTests {
         await #expect(throws: ProviderIssue.rejected) { try await gateway.send(reading) }
         #expect(await transport.captured().count == 1)
     }
+    @Test func missingClaudeBrowserSessionGivesActionableGuidance() {
+        let raw = #"[{"provider":"claude","error":{"message":"No Claude session cookies found in browser"}}]"#
+        #expect(throws: ProviderIssue.signIn) { try LiveGateway.claude(Data(raw.utf8), at: now) }
+        let unavailable = #"[{"provider":"claude","error":{"message":"No Claude usage available"}}]"#
+        #expect(throws: ProviderIssue.unavailable) { try LiveGateway.claude(Data(unavailable.utf8), at: now) }
+    }
+
     @Test func claudeWebOnlyMonitoring() throws {
         let raw = #"[{"provider":"claude","usage":{"accountEmail":"synthetic@example.invalid","primary":{"usedPercent":12,"resetsAt":null}}}]"#
         let reading = try LiveGateway.claude(Data(raw.utf8), at: now)

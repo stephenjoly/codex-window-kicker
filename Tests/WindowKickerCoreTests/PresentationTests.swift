@@ -25,7 +25,7 @@ struct PresentationTests {
     @Test func pendingResetIsNotDisplayedAsIdle() {
         let unused = QuotaWindow(remaining: 1, resetsAt: nil)
         let expired = QuotaWindow(remaining: 1, resetsAt: now)
-        #expect(Presentation.reset(unused, now: now) == "Window unused")
+        #expect(Presentation.reset(unused, now: now) == "Reset time unavailable")
         #expect(Presentation.reset(unused, now: now, weekly: true) == "Reset time unavailable")
         #expect(Presentation.reset(expired, now: now) == "Waiting for updated usage")
         let tomorrow = now.addingTimeInterval(86400)

@@ -60,12 +60,14 @@ public enum Presentation {
     }
 
     public static func reset(_ window: QuotaWindow, now: Date, weekly: Bool = false) -> String {
-        guard let date = window.resetsAt else {
-            if !weekly && window.remaining == 1 { return "Window unused" }
-            return "Reset time unavailable"
-        }
+        guard let date = window.resetsAt else { return "Reset time unavailable" }
         if date <= now { return "Waiting for updated usage" }
         return "Resets in \(duration(date, now: now)) · \(localTime(date, now: now))"
+    }
+
+    public static func updated(_ date: Date?, now: Date) -> String {
+        guard let date, date <= now else { return "Waiting for usage" }
+        return "Updated " + ago(date, now: now)
     }
 
     public static func ago(_ date: Date, now: Date) -> String {

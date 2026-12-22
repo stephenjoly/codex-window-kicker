@@ -26,6 +26,30 @@ between the engine and gateway. Skipping time preserves intermediate
 observations during long waits. The demo simulates login, power and a
 separate Claude account. None of these choices persist.
 
+## Live usage viewer
+
+The regular app offers **View Live Usage** when all sources are off.
+The `--usage-only` launch option goes directly to that mode and skips
+loading saved settings or registering a login item. An optional
+`--show-window` presents a second copy of the same read-only popover.
+The demo bundle and screenshot exporter always select synthetic data,
+even when given these options.
+
+The viewer uses an in-memory store and an independent set of enabled
+sources. `InstalledUsageReader` conforms only to `QuotaReader`. Its
+Codex app-server conversation ends at the rate-limit response and
+Antigravity checks identity around the quota read. Neither fetches a
+model list. `UsageOnlyGateway` rejects all sends. The engine bypasses
+account binding, qualification, early kickoff and dispatch. Turning a
+switch off clears that source and cancels in-flight reads. A normal
+launch keeps the scheduler's opt-ins separate from these choices.
+
+`UsageDetails` extracts each reported allowance from a fresh reading.
+Failed refreshes hide previous numbers. A pace mark compares remaining
+quota to time until reset divided by five hours or seven days. The
+app omits the mark for missing, past or implausibly distant resets.
+The display never supplies evidence for kickoff eligibility.
+
 ## Checks and attempts
 
 `WindowEngine` serializes preferences and state on the main actor. Sources
@@ -97,7 +121,7 @@ in memory. The CLI itself can still maintain its own preferences and logs.
 
 ## Local storage and portability
 
-A per-user advisory lock allows a single live engine. Atomic writes to
+A per-user advisory lock allows a single persistent scheduler. Atomic writes to
 `state.json` include account-bound attempts, pause state, toggles, grace
 and at most 100 activity events. Invalid saved state blocks startup instead
 of silently forgetting a previous attempt. Keep that file private.

@@ -37,6 +37,13 @@ public struct SubscriptionStatus {
             switch problem {
             case .accountChanged: subtitle = "Turn off and back on to use the new account."
             case .unconfirmed: subtitle = "Waiting for updated usage before trying again."
+            case .missingTool: subtitle = "Check the tool path in Settings."
+            case .signIn, .unavailable:
+                if !engine.isDemo && source == .claude {
+                    subtitle = problem == .signIn ? "CodexBar needs a signed-in claude.ai browser session."
+                        : "Check the Claude web connection in CodexBar."
+                } else { subtitle = "Check the connection in Settings." }
+            case .timeout: subtitle = "Check your connection and refresh."
             default: if !enabled { subtitle = "Check Connections in Settings, then turn on again." }
             }
         } else if !enabled {
@@ -81,7 +88,7 @@ public struct SubscriptionStatus {
                         + Presentation.localTime(end, now: now) + "."
                 }
             } else {
-                title = row.decision == .ready ? "Checking again before kickoff…" : "Window unused"
+                title = row.decision == .ready ? "Checking again before kickoff…" : "Reset time unavailable"
             }
             if web {
                 note = "Web usage only · No kickoffs"
